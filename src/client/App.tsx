@@ -12,6 +12,7 @@ export function App() {
   const [loadingList, setLoadingList] = useState(true);
   const [loadingView, setLoadingView] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
+  const [selectedRow, setSelectedRow] = useState<string | null>(null);
 
   useEffect(() => {
     let cancel = false;
@@ -60,6 +61,10 @@ export function App() {
     };
   }, [selected, reloadToken]);
 
+  useEffect(() => {
+    setSelectedRow(null);
+  }, [selected]);
+
   const current = workshops.find((shop) => shop.id === selected);
   const busy = loadingList || loadingView;
 
@@ -98,14 +103,24 @@ export function App() {
           {error ? <p className="error">{error}</p> : null}
           {current ? <h2>{current.name}</h2> : null}
           {loadingView ? <p className="muted">Зареждане…</p> : null}
-          {view && !loadingView ? <Schedule view={view} /> : null}
+          {view && !loadingView ? (
+            <Schedule view={view} selectedRow={selectedRow} onSelectRow={setSelectedRow} />
+          ) : null}
         </main>
       </div>
     </div>
   );
 }
 
-function Schedule({ view }: { view: View }) {
+function Schedule({
+  view,
+  selectedRow,
+  onSelectRow,
+}: {
+  view: View;
+  selectedRow: string | null;
+  onSelectRow: (key: string) => void;
+}) {
   if (view.products.length === 0 && view.groups.length === 0) {
     return <p className="muted">Няма редове за това звено.</p>;
   }
@@ -128,18 +143,25 @@ function Schedule({ view }: { view: View }) {
               </tr>
             </thead>
             <tbody>
-              {view.products.map((row) => (
-                <tr key={row.izdId}>
-                  <td>{row.orderNo}</td>
-                  <td>{row.client}</td>
-                  <td>{row.name}</td>
-                  <td className="num">{row.plan}</td>
-                  <td className="due">{formatDue(row.due)}</td>
-                  <td className="num">{row.lk}</td>
-                  <td className="num">{row.zgp}</td>
-                  <td className="num">{row.nal}</td>
-                </tr>
-              ))}
+              {view.products.map((row) => {
+                const key = `p-${row.izdId}`;
+                return (
+                  <tr
+                    key={row.izdId}
+                    className={selectedRow === key ? "selected" : undefined}
+                    onClick={() => onSelectRow(key)}
+                  >
+                    <td>{row.orderNo}</td>
+                    <td>{row.client}</td>
+                    <td>{row.name}</td>
+                    <td className="num">{row.plan}</td>
+                    <td className="due">{formatDue(row.due)}</td>
+                    <td className="num">{row.lk}</td>
+                    <td className="num">{row.zgp}</td>
+                    <td className="num">{row.nal}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </section>
@@ -158,15 +180,22 @@ function Schedule({ view }: { view: View }) {
               </tr>
             </thead>
             <tbody>
-              {group.rows.map((row) => (
-                <tr key={row.idgnm}>
-                  <td>{row.name}</td>
-                  <td className="due">{formatDue(row.due)}</td>
-                  <td className="num">{row.lk}</td>
-                  <td className="num">{row.zgp}</td>
-                  <td className="num">{row.nal}</td>
-                </tr>
-              ))}
+              {group.rows.map((row) => {
+                const key = `d-${row.idgnm}`;
+                return (
+                  <tr
+                    key={row.idgnm}
+                    className={selectedRow === key ? "selected" : undefined}
+                    onClick={() => onSelectRow(key)}
+                  >
+                    <td>{row.name}</td>
+                    <td className="due">{formatDue(row.due)}</td>
+                    <td className="num">{row.lk}</td>
+                    <td className="num">{row.zgp}</td>
+                    <td className="num">{row.nal}</td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </section>

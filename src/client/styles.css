@@ -76,13 +76,13 @@ button {
 }
 
 button[aria-current="true"] {
-  background: #1f4b3a;
+  background: #4a3424;
   color: #f7f3ea;
 }
 
 button.recalc {
   padding: 0.5rem 0.9rem;
-  background: #1f4b3a;
+  background: #4a3424;
   color: #f7f3ea;
 }
 
@@ -111,13 +111,23 @@ table {
   border: 1px solid #e3daca;
   border-radius: 12px;
   overflow: hidden;
+  line-height: 1.2;
 }
 
 th, td {
-  padding: 0.45rem 0.7rem;
+  padding: 0.18rem 0.55rem;
   text-align: left;
-  vertical-align: top;
+  vertical-align: middle;
   border-bottom: 1px solid #eee6d8;
+}
+
+tbody tr {
+  cursor: pointer;
+}
+
+tbody tr.selected td {
+  background: #4a3424;
+  color: #f7f3ea;
 }
 
 th {
