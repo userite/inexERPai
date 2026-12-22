@@ -11,6 +11,7 @@ export function App() {
   const [error, setError] = useState("");
   const [loadingList, setLoadingList] = useState(true);
   const [loadingView, setLoadingView] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
 
   useEffect(() => {
     let cancel = false;
@@ -20,7 +21,10 @@ export function App() {
       .then((rows) => {
         if (cancel) return;
         setWorkshops(rows);
-        setSelected(rows[0]?.id ?? null);
+        setSelected((current) => {
+          if (current != null && rows.some((shop) => shop.id === current)) return current;
+          return rows[0]?.id ?? null;
+        });
         setError("");
       })
       .catch((reason: unknown) => {
@@ -32,7 +36,7 @@ export function App() {
     return () => {
       cancel = true;
     };
-  }, []);
+  }, [reloadToken]);
 
   useEffect(() => {
     if (selected == null) return;
@@ -54,15 +58,26 @@ export function App() {
     return () => {
       cancel = true;
     };
-  }, [selected]);
+  }, [selected, reloadToken]);
 
   const current = workshops.find((shop) => shop.id === selected);
+  const busy = loadingList || loadingView;
 
   return (
     <div className="app">
       <header>
-        <p className="mark">inexERPai</p>
-        <h1>Производствен график</h1>
+        <div>
+          <p className="mark">inexERPai</p>
+          <h1>План-график</h1>
+        </div>
+        <button
+          className="recalc"
+          type="button"
+          disabled={busy}
+          onClick={() => setReloadToken((token) => token + 1)}
+        >
+          Преизчисли
+        </button>
       </header>
       <div className="frame">
         <nav aria-label="Звена">

@@ -19,7 +19,7 @@ if not exist "node_modules\" (
     if errorlevel 1 goto :install_fail
 )
 
-echo [schedule] Производствен график / schedule: http://127.0.0.1:5173
+echo [schedule] План-график / schedule: http://127.0.0.1:5173
 echo [schedule] API на графика / schedule API: http://127.0.0.1:3001
 echo [schedule] API тестерът остава отделно: run.bat на http://127.0.0.1:8000/api-test
 echo [schedule] API tester stays separate: run.bat at http://127.0.0.1:8000/api-test
