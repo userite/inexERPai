@@ -6,6 +6,17 @@
 
 ## Локален старт
 
+Windows: първо зависимостите в `.venv`, после `run.bat`. Синхронизация с GitHub: `sync.bat`.
+
+```bat
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+run.bat
+sync.bat
+```
+
+Linux / macOS:
+
 ```bash
 python3 -m pip install -r requirements.txt
 python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
