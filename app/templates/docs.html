@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>inexERPai — документация на API</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">inexERPai</p>
+      <h1>Документация на API</h1>
+      <p class="lead">Същият каталог като тестера. Нов договор се появява тук след запис в каталога.</p>
+    </div>
+    <nav>
+      <a href="/api-test">Тестер</a>
+      <a href="/docs" class="active">Документация</a>
+      <a href="/swagger">Swagger</a>
+    </nav>
+  </header>
+
+  <section class="banner warn-banner">
+    SQL Server и <code>f_nal</code> не са свързани. Живите ERP извиквания са недостъпни.
+    Услугата не връща измислена наличност.
+  </section>
+
+  <main class="docs">
+    <section class="panel">
+      <h2>Как се вика</h2>
+      <p>База при локален старт: <code>http://127.0.0.1:8000</code>. Отговорите са JSON, UTF-8.</p>
+      <p>Машинен каталог: <code>GET /api/catalog</code>. Тестер: <a href="/api-test">/api-test</a>.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Как се добавя endpoint</h2>
+      <ol>
+        <li>Имплементирай маршрута във FastAPI.</li>
+        <li>Добави един запис в <code>app/catalog.py</code>.</li>
+        <li>Презареди тестера и документацията. Полетата се рисуват от каталога.</li>
+      </ol>
+    </section>
+
+    {% for group in catalog.groups %}
+    <section class="panel">
+      <h2>{{ group.title }}</h2>
+      {% for ep in catalog.endpoints if ep.group == group.id %}
+      <article class="doc-ep" id="{{ ep.id }}">
+        <h3>{{ ep.title }}</h3>
+        <p><code>{{ ep.method }} {{ ep.path }}</code>
+          {% if ep.available %}
+            <span class="pill ok">наличен</span>
+          {% else %}
+            <span class="pill off">недостъпен на живо</span>
+          {% endif %}
+        </p>
+        <p>{{ ep.summary }}</p>
+        {% if ep.unavailable_reason %}
+        <p class="warn">{{ ep.unavailable_reason }}</p>
+        {% endif %}
+        {% if ep.params %}
+        <h4>Параметри</h4>
+        <ul>
+          {% for p in ep.params %}
+          <li><code>{{ p.name }}</code> ({{ p.in }}{% if p.required %}, задължителен{% endif %}) — {{ p.description }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if ep.body %}
+        <h4>Тяло</h4>
+        <p>{{ ep.body.content_type }}</p>
+        <ul>
+          {% for f in ep.body.fields %}
+          <li><code>{{ f.name }}</code> — {{ f.description }}</li>
+          {% endfor %}
+        </ul>
+        <pre>{{ ep.body.example | tojson(indent=2) }}</pre>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </section>
+    {% endfor %}
+
+    <section class="panel">
+      <h2>LK вариант 1</h2>
+      <ul>
+        <li>Само неосигурени поръчки със статус <code>start</code>.</li>
+        <li>Подреждане по падеж.</li>
+        <li>Само цели изделия или само детайли; количествата са цели единици.</li>
+        <li>LK се показва като вече генерирани плюс още колко могат да се пуснат, например <code>29 + 5</code>.</li>
+        <li>Липсите се показват по доставчик. Потвърждава ги човек. Автоматичен запис няма.</li>
+      </ul>
+      <p>Самото смятане е в кода и се проверява с тестове върху изрично подадени данни. Живият пуск не ползва примерни складови числа.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Предвиден пуск</h2>
+      <p>Преизчислението е предвидено периодично или след сигнал от поръчка или склад. Таймерът и живият сигнал не са пуснати, защото изискват ERP база, която липсва. Виж <code>GET /api/erp/lk/schedule</code>.</p>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,1 +1,38 @@
 # inexERPai
+
+Малко HTTP API, което други приложения могат да викат. Има страница за тестване и документация. Новите endpoint-и се добавят в каталога, без нова страница.
+
+Потребителският език е български.
+
+## Локален старт
+
+```bash
+python3 -m pip install -r requirements.txt
+python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+| Какво | Адрес |
+|---|---|
+| Тестер | http://127.0.0.1:8000/api-test |
+| Документация | http://127.0.0.1:8000/docs |
+| Каталог | http://127.0.0.1:8000/api/catalog |
+| Статус | http://127.0.0.1:8000/healthz |
+
+## Какво е недостъпно сега
+
+В това репо няма SQL Server и няма `f_nal`. Живите ERP извиквания връщат HTTP 503 и **не** връщат измислена наличност:
+
+- `GET /api/erp/availability?idgnm=`
+- `POST /api/erp/lk/recalculate`
+- `GET /api/erp/lk/shortages`
+- `POST /api/erp/lk/signal`
+
+Периодичният таймер не е пуснат, защото изисква ERP база. Предвиденият пуск е описан в `GET /api/erp/lk/schedule`.
+
+Не се задават измислени пароли. Връзка към SQL Server ще се подава по-късно чрез `ERP_SQLSERVER_DSN`, когато има реална база.
+
+## Тестове
+
+```bash
+python3 -m pytest
+```
