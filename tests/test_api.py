@@ -1,3 +1,6 @@
+from unittest.mock import AsyncMock, patch
+
+import httpx
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -69,3 +72,15 @@ def test_pages_render():
     assert docs.status_code == 200
     assert "f_nal" in docs.text
     assert "недостъпни" in docs.text
+
+
+def test_schedule_proxy_without_node_is_unavailable():
+    with patch("app.main.httpx.AsyncClient") as client_cls:
+        instance = AsyncMock()
+        instance.get.side_effect = httpx.ConnectError("offline")
+        instance.__aenter__.return_value = instance
+        instance.__aexit__.return_value = False
+        client_cls.return_value = instance
+        response = client.get("/api/workshops")
+    assert response.status_code == 503
+    assert response.json()["error"]

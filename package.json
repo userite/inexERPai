@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "concurrently -k -n api,ui \"tsx src/server/index.ts\" \"vite\"",
+    "build": "vite build",
     "start": "tsx src/server/index.ts",
-    "test": "tsx --test src/schedule.test.ts"
+    "test": "tsx --test src/schedule.test.ts src/server/env.test.ts"
   },
   "dependencies": {
     "mssql": "^12.7.14",

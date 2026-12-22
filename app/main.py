@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from typing import Any, Literal
 
+import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel, Field
@@ -16,6 +18,8 @@ from app.catalog import catalog_payload
 from app.erp import erp_runtime_status, fetch_availability, live_unavailable_payload
 
 BASE_DIR = Path(__file__).resolve().parent
+SCHEDULE_DIST = BASE_DIR.parent / "dist"
+SCHEDULE_API_URL = os.environ.get("SCHEDULE_API_URL", "http://127.0.0.1:3001").rstrip("/")
 
 app = FastAPI(
     title="inexERPai",
@@ -40,6 +44,19 @@ class SignalBody(BaseModel):
 
 def _unavailable(payload: dict[str, Any]) -> JSONResponse:
     return JSONResponse(status_code=503, content=payload)
+
+
+async def _proxy_schedule(path: str) -> Response:
+    try:
+        async with httpx.AsyncClient(timeout=60.0) as client:
+            upstream = await client.get(f"{SCHEDULE_API_URL}{path}")
+    except httpx.RequestError:
+        return JSONResponse(
+            status_code=503,
+            content={"error": "API на графика не е достъпно."},
+        )
+    media = upstream.headers.get("content-type", "application/json; charset=utf-8")
+    return Response(content=upstream.content, status_code=upstream.status_code, media_type=media)
 
 
 @app.get("/healthz")
@@ -129,6 +146,16 @@ def api_lk_schedule() -> dict[str, Any]:
     }
 
 
+@app.get("/api/workshops")
+async def api_workshops() -> Response:
+    return await _proxy_schedule("/api/workshops")
+
+
+@app.get("/api/workshops/{workshop_id}")
+async def api_workshop(workshop_id: int) -> Response:
+    return await _proxy_schedule(f"/api/workshops/{workshop_id}")
+
+
 @app.get("/", response_class=HTMLResponse)
 def home(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
@@ -154,3 +181,7 @@ def docs_page(request: Request) -> HTMLResponse:
         "docs.html",
         {"page": "docs", "catalog": catalog_payload()},
     )
+
+
+if SCHEDULE_DIST.is_dir():
+    app.mount("/schedule", StaticFiles(directory=SCHEDULE_DIST, html=True), name="schedule")

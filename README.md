@@ -34,6 +34,27 @@ python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 | План-график | http://127.0.0.1:5173 |
 | API на графика | http://127.0.0.1:3001 |
 
+## Production / Coolify
+
+Един публичен порт **8000**. Процесът слуша на `0.0.0.0`. Vite dev не се ползва.
+
+```bash
+npm ci
+npm run build
+python3 -m pip install -r requirements.txt
+sh scripts/start-prod.sh
+```
+
+| Какво | Адрес |
+|---|---|
+| Тестер | http://127.0.0.1:8000/api-test |
+| План-график | http://127.0.0.1:8000/schedule/ |
+| Статус | http://127.0.0.1:8000/healthz |
+
+Графикът чете `INEX_SQL_*` от средата. Ако променливата липсва, ползва локалния `.env`. Файлът `.env` не се качва в git и не влиза в Docker image.
+
+Локалните `run.bat` и `run-schedule.bat` остават за Windows разработка.
+
 ## Какво е недостъпно сега
 
 В това репо няма SQL Server и няма `f_nal`. Живите ERP извиквания връщат HTTP 503 и **не** връщат измислена наличност:

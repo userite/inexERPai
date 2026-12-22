@@ -3,7 +3,8 @@ import { publicError } from "./env";
 import { sqlPassword } from "./db";
 import { listWorkshops, loadWorkshop } from "./load";
 
-const port = 3001;
+const port = Number(process.env.SCHEDULE_PORT || 3001);
+const host = process.env.SCHEDULE_HOST || "127.0.0.1";
 
 const server = createServer((req, res) => {
   void handle(req, res);
@@ -44,6 +45,10 @@ function send(res: import("node:http").ServerResponse, status: number, body: unk
   res.end(json);
 }
 
-server.listen(port, "127.0.0.1", () => {
-  console.log(`API http://127.0.0.1:${port}`);
+if (!Number.isInteger(port) || port <= 0) {
+  throw new Error("SCHEDULE_PORT трябва да е цяло число.");
+}
+
+server.listen(port, host, () => {
+  console.log(`API http://${host}:${port}`);
 });
