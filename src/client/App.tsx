@@ -1,0 +1,172 @@
+import { useEffect, useState } from "react";
+import { formatDue, type DetailGroup, type ProductRow } from "../schedule";
+
+type Workshop = { id: number; name: string };
+type View = { products: ProductRow[]; groups: DetailGroup[] };
+
+export function App() {
+  const [workshops, setWorkshops] = useState<Workshop[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
+  const [view, setView] = useState<View | null>(null);
+  const [error, setError] = useState("");
+  const [loadingList, setLoadingList] = useState(true);
+  const [loadingView, setLoadingView] = useState(false);
+
+  useEffect(() => {
+    let cancel = false;
+    setLoadingList(true);
+    fetch("/api/workshops")
+      .then(readJson<Workshop[]>)
+      .then((rows) => {
+        if (cancel) return;
+        setWorkshops(rows);
+        setSelected(rows[0]?.id ?? null);
+        setError("");
+      })
+      .catch((reason: unknown) => {
+        if (!cancel) setError(message(reason));
+      })
+      .finally(() => {
+        if (!cancel) setLoadingList(false);
+      });
+    return () => {
+      cancel = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (selected == null) return;
+    let cancel = false;
+    setLoadingView(true);
+    fetch(`/api/workshops/${selected}`)
+      .then(readJson<View>)
+      .then((next) => {
+        if (cancel) return;
+        setView(next);
+        setError("");
+      })
+      .catch((reason: unknown) => {
+        if (!cancel) setError(message(reason));
+      })
+      .finally(() => {
+        if (!cancel) setLoadingView(false);
+      });
+    return () => {
+      cancel = true;
+    };
+  }, [selected]);
+
+  const current = workshops.find((shop) => shop.id === selected);
+
+  return (
+    <div className="app">
+      <header>
+        <p className="mark">inexERPai</p>
+        <h1>Производствен график</h1>
+      </header>
+      <div className="frame">
+        <nav aria-label="Звена">
+          <p className="nav-title">Звена</p>
+          {loadingList ? <p className="muted">Зареждане…</p> : null}
+          {workshops.map((shop) => (
+            <button
+              key={shop.id}
+              type="button"
+              aria-current={shop.id === selected ? "true" : undefined}
+              onClick={() => setSelected(shop.id)}
+            >
+              {shop.name}
+            </button>
+          ))}
+        </nav>
+        <main>
+          {error ? <p className="error">{error}</p> : null}
+          {current ? <h2>{current.name}</h2> : null}
+          {loadingView ? <p className="muted">Зареждане…</p> : null}
+          {view && !loadingView ? <Schedule view={view} /> : null}
+        </main>
+      </div>
+    </div>
+  );
+}
+
+function Schedule({ view }: { view: View }) {
+  if (view.products.length === 0 && view.groups.length === 0) {
+    return <p className="muted">Няма редове за това звено.</p>;
+  }
+  return (
+    <>
+      {view.products.length > 0 ? (
+        <section>
+          <h3>Изделия</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Поръчка</th>
+                <th>Клиент</th>
+                <th>Изделие</th>
+                <th className="num">План</th>
+                <th className="due">Срок</th>
+                <th className="num">LK</th>
+                <th className="num">ZGP</th>
+                <th className="num">Наличност</th>
+              </tr>
+            </thead>
+            <tbody>
+              {view.products.map((row) => (
+                <tr key={row.izdId}>
+                  <td>{row.orderNo}</td>
+                  <td>{row.client}</td>
+                  <td>{row.name}</td>
+                  <td className="num">{row.plan}</td>
+                  <td className="due">{formatDue(row.due)}</td>
+                  <td className="num">{row.lk}</td>
+                  <td className="num">{row.zgp}</td>
+                  <td className="num">{row.nal}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
+      {view.groups.map((group) => (
+        <section key={group.name || "none"}>
+          {group.name ? <h3>{group.name}</h3> : null}
+          <table>
+            <thead>
+              <tr>
+                <th>Детайл</th>
+                <th className="due">Срок</th>
+                <th className="num">LK</th>
+                <th className="num">ZGP</th>
+                <th className="num">Наличност</th>
+              </tr>
+            </thead>
+            <tbody>
+              {group.rows.map((row) => (
+                <tr key={row.idgnm}>
+                  <td>{row.name}</td>
+                  <td className="due">{formatDue(row.due)}</td>
+                  <td className="num">{row.lk}</td>
+                  <td className="num">{row.zgp}</td>
+                  <td className="num">{row.nal}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      ))}
+    </>
+  );
+}
+
+async function readJson<T>(response: Response): Promise<T> {
+  const body = (await response.json()) as T & { error?: string };
+  if (!response.ok) throw new Error(body.error || "Заявката не мина.");
+  return body;
+}
+
+function message(reason: unknown): string {
+  if (reason instanceof Error && reason.message) return reason.message;
+  return "Няма връзка със сървъра.";
+}

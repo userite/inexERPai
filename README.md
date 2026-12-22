@@ -6,14 +6,17 @@
 
 ## Локален старт
 
-Windows: първо зависимостите в `.venv`, после `run.bat`. Синхронизация с GitHub: `sync.bat`.
+Windows: първо зависимостите в `.venv`, после `run.bat` за API тестера. Производственият график по звена се пуска отделно с `run-schedule.bat`. Синхронизация с GitHub: `sync.bat`.
 
 ```bat
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
 run.bat
+run-schedule.bat
 sync.bat
 ```
+
+Графикът чете локален `.env` с `INEX_SQL_*`. Шаблонът е `.env.example`. Файлът `.env` остава само на машината.
 
 Linux / macOS:
 
@@ -28,6 +31,8 @@ python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 | Документация | http://127.0.0.1:8000/docs |
 | Каталог | http://127.0.0.1:8000/api/catalog |
 | Статус | http://127.0.0.1:8000/healthz |
+| Производствен график | http://127.0.0.1:5173 |
+| API на графика | http://127.0.0.1:3001 |
 
 ## Какво е недостъпно сега
 
@@ -46,4 +51,5 @@ python3 -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 
 ```bash
 python3 -m pytest
+npm test
 ```
