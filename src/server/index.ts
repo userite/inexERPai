@@ -2,6 +2,8 @@ import { createServer } from "node:http";
 import { publicError } from "./env";
 import { sqlPassword } from "./db";
 import { listWorkshops, loadWorkshop } from "./load";
+import { recalculateResurs } from "./recalc";
+import { LkResursError } from "../lk-resurs";
 
 const port = Number(process.env.SCHEDULE_PORT || 3001);
 const host = process.env.SCHEDULE_HOST || "127.0.0.1";
@@ -20,6 +22,10 @@ async function handle(
       send(res, 200, await listWorkshops());
       return;
     }
+    if (req.method === "POST" && url.pathname === "/api/workshops/recalculate") {
+      send(res, 200, await recalculateResurs());
+      return;
+    }
     const match = /^\/api\/workshops\/(\d+)$/.exec(url.pathname);
     if (req.method === "GET" && match) {
       const view = await loadWorkshop(Number(match[1]));
@@ -32,7 +38,8 @@ async function handle(
     }
     send(res, 404, { error: "Няма такъв адрес." });
   } catch (error) {
-    send(res, 500, { error: publicError(error, sqlPassword()) });
+    const status = error instanceof LkResursError ? 409 : 500;
+    send(res, status, { error: publicError(error, sqlPassword()) });
   }
 }
 

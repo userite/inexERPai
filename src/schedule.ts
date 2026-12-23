@@ -1,3 +1,5 @@
+import { formatLkCell } from "./lk-resurs";
+
 const bg = new Intl.Collator("bg");
 
 export type RawLine = {
@@ -14,6 +16,7 @@ export type RawLine = {
   dat1: unknown;
   datp: unknown;
   lk: unknown;
+  resurs: unknown;
   zgp: unknown;
   nal: unknown;
 };
@@ -100,6 +103,7 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
   for (const line of lines) {
     const due = earlierDate(asDate(line.dat1), asDate(line.datp));
     const lk = asQty(line.lk);
+    const resurs = asQty(line.resurs);
     const zgp = asQty(line.zgp);
     const nal = asQty(line.nal);
     if (line.vid?.trim() === "I") {
@@ -113,11 +117,13 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
           plan: formatPlan(line.pril),
           due,
           lk,
+          resurs,
           zgp,
           nal,
         });
       } else {
         existing.lk = addQty(existing.lk, lk);
+        existing.resurs = addQty(existing.resurs, resurs);
         existing.zgp = addQty(existing.zgp, zgp);
         existing.nal = keepQty(existing.nal, nal);
       }
@@ -128,11 +134,12 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
     const name = displayName(line.ime, line.ozn);
     const grp = line.grp?.trim() ?? "";
     if (!current) {
-      details.set(line.idgnm, { name, grp, due, lk, zgp, nal });
+      details.set(line.idgnm, { name, grp, due, lk, resurs, zgp, nal });
       continue;
     }
     current.due = earlierDate(current.due, due);
     current.lk = addQty(current.lk, lk);
+    current.resurs = addQty(current.resurs, resurs);
     current.zgp = addQty(current.zgp, zgp);
     current.nal = keepQty(current.nal, nal);
   }
@@ -144,7 +151,7 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
       idgnm,
       name: detail.name,
       due: detail.due,
-      lk: formatQty(detail.lk),
+      lk: formatLkCell(formatQty(detail.lk), formatQty(detail.resurs)),
       zgp: formatQty(detail.zgp),
       nal: formatQty(detail.nal, 4),
     });
@@ -158,13 +165,31 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
   return {
     products: [...products.values()]
       .sort(compareProducts)
-      .map((row) => ({ ...row, lk: formatQty(row.lk), zgp: formatQty(row.zgp), nal: formatQty(row.nal, 4) })),
+      .map(({ resurs, lk, zgp, nal, ...row }) => ({
+        ...row,
+        lk: formatLkCell(formatQty(lk), formatQty(resurs)),
+        zgp: formatQty(zgp),
+        nal: formatQty(nal, 4),
+      })),
     groups: orderedGroups,
   };
 }
 
-type ProductAcc = Omit<ProductRow, "lk" | "zgp" | "nal"> & { lk: number | null; zgp: number | null; nal: number | null };
-type DetailAcc = { name: string; grp: string; due: string | null; lk: number | null; zgp: number | null; nal: number | null };
+type ProductAcc = Omit<ProductRow, "lk" | "zgp" | "nal"> & {
+  lk: number | null;
+  resurs: number | null;
+  zgp: number | null;
+  nal: number | null;
+};
+type DetailAcc = {
+  name: string;
+  grp: string;
+  due: string | null;
+  lk: number | null;
+  resurs: number | null;
+  zgp: number | null;
+  nal: number | null;
+};
 
 function asQty(value: unknown): number | null {
   if (value == null || value === "") return null;

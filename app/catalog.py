@@ -11,6 +11,7 @@ CATALOG_VERSION = 1
 
 GROUPS = [
     {"id": "service", "title": "Услуга"},
+    {"id": "schedule", "title": "План-график"},
     {"id": "erp", "title": "ERP / inexERP"},
 ]
 
@@ -40,6 +41,33 @@ ENDPOINTS: list[dict[str, Any]] = [
         "params": [],
         "body": None,
         "success_status": 200,
+    },
+    {
+        "id": "schedule-lk-recalculate",
+        "group": "schedule",
+        "method": "POST",
+        "path": "/api/workshops/recalculate",
+        "title": "Преизчисли LK на план-графика",
+        "summary": "Записва в razpad.resurs целите бройки, които складът на компонентите още позволява. Екранът показва вече пуснатото LK плюс razpad.resurs.",
+        "available": True,
+        "unavailable_reason": None,
+        "params": [],
+        "body": None,
+        "success_status": 200,
+        "contract": {
+            "writes": "razpad.resurs",
+            "display": "35 + 6",
+            "generated_lk": "SUM(opc.dvikol) WHERE opc.vid = '>' GROUP BY opc.idrazpad",
+            "plan": "изделие: pro_izd.pril; детайл: pro_izd.pril * razpad.spril",
+            "stock": "dbo.f_nal(idgnm) на преките деца razpad.idfat",
+            "rules": [
+                "план минус вече генерирано LK",
+                "остатъкът се ограничава с минимума от целите бройки, които дава наличността на всеки компонент, разделена на razpad.pril",
+                "само цели единици",
+                "следващо натискане презаписва razpad.resurs с текущата стойност",
+                "ако колона или наличност на компонент не може да се прочете, записът спира",
+            ],
+        },
     },
     {
         "id": "erp-status",

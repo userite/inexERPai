@@ -83,6 +83,20 @@
     {% endfor %}
 
     <section class="panel">
+      <h2>Преизчисли на план-графика</h2>
+      <p><code>POST /api/workshops/recalculate</code> записва в <code>razpad.resurs</code> целите бройки, които още могат да получат LK. Следващо натискане презаписва същата колона с текущата стойност.</p>
+      <ul>
+        <li>Вече генерирано LK: <code>SUM(opc.dvikol)</code> при <code>opc.vid = '&gt;'</code>, по <code>opc.idrazpad</code>.</li>
+        <li>План: изделие <code>pro_izd.pril</code>; детайл <code>pro_izd.pril * razpad.spril</code>.</li>
+        <li>От плана се вади вече генерираното LK.</li>
+        <li>Компоненти са преките деца <code>razpad.idfat</code>. Наличността е <code>dbo.f_nal(idgnm)</code>.</li>
+        <li>От всеки компонент се вземат целите бройки родител: наличност, разделена на <code>razpad.pril</code>, надолу до цяло. Записва се минимумът, но не повече от остатъка до плана.</li>
+        <li>Колоната LK показва например <code>35 + 6</code>: 35 е генерираното LK, 6 е <code>razpad.resurs</code>.</li>
+        <li>Ако колона или наличност на компонент не може да се прочете, записът спира и не се пишат измислени числа.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
       <h2>LK вариант 1</h2>
       <ul>
         <li>Само неосигурени поръчки със статус <code>start</code>.</li>

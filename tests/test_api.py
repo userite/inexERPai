@@ -17,7 +17,10 @@ def test_health_and_catalog():
 
     catalog = client.get("/api/catalog").json()
     ids = {item["id"] for item in catalog["endpoints"]}
-    assert {"erp-f-nal", "erp-lk-recalculate", "erp-lk-shortages"} <= ids
+    assert {"erp-f-nal", "erp-lk-recalculate", "erp-lk-shortages", "schedule-lk-recalculate"} <= ids
+    schedule = next(item for item in catalog["endpoints"] if item["id"] == "schedule-lk-recalculate")
+    assert schedule["available"] is True
+    assert schedule["path"] == "/api/workshops/recalculate"
     planned = {item["id"] for item in catalog["endpoints"] if not item["available"]}
     assert "erp-f-nal" in planned
 
@@ -72,15 +75,29 @@ def test_pages_render():
     assert docs.status_code == 200
     assert "f_nal" in docs.text
     assert "недостъпни" in docs.text
+    assert "/api/workshops/recalculate" in docs.text
+    assert "razpad.resurs" in docs.text
 
 
 def test_schedule_proxy_without_node_is_unavailable():
     with patch("app.main.httpx.AsyncClient") as client_cls:
         instance = AsyncMock()
-        instance.get.side_effect = httpx.ConnectError("offline")
+        instance.request.side_effect = httpx.ConnectError("offline")
         instance.__aenter__.return_value = instance
         instance.__aexit__.return_value = False
         client_cls.return_value = instance
         response = client.get("/api/workshops")
+    assert response.status_code == 503
+    assert response.json()["error"]
+
+
+def test_recalculate_proxy_without_node_is_unavailable():
+    with patch("app.main.httpx.AsyncClient") as client_cls:
+        instance = AsyncMock()
+        instance.request.side_effect = httpx.ConnectError("offline")
+        instance.__aenter__.return_value = instance
+        instance.__aexit__.return_value = False
+        client_cls.return_value = instance
+        response = client.post("/api/workshops/recalculate")
     assert response.status_code == 503
     assert response.json()["error"]

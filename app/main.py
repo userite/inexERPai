@@ -46,10 +46,10 @@ def _unavailable(payload: dict[str, Any]) -> JSONResponse:
     return JSONResponse(status_code=503, content=payload)
 
 
-async def _proxy_schedule(path: str) -> Response:
+async def _proxy_schedule(path: str, method: str = "GET") -> Response:
     try:
-        async with httpx.AsyncClient(timeout=60.0) as client:
-            upstream = await client.get(f"{SCHEDULE_API_URL}{path}")
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            upstream = await client.request(method, f"{SCHEDULE_API_URL}{path}")
     except httpx.RequestError:
         return JSONResponse(
             status_code=503,
@@ -154,6 +154,11 @@ async def api_workshops() -> Response:
 @app.get("/api/workshops/{workshop_id}")
 async def api_workshop(workshop_id: int) -> Response:
     return await _proxy_schedule(f"/api/workshops/{workshop_id}")
+
+
+@app.post("/api/workshops/recalculate")
+async def api_workshop_recalculate() -> Response:
+    return await _proxy_schedule("/api/workshops/recalculate", "POST")
 
 
 @app.get("/", response_class=HTMLResponse)

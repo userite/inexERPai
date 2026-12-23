@@ -13,6 +13,7 @@ export function App() {
   const [loadingView, setLoadingView] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
   const [selectedRow, setSelectedRow] = useState<string | null>(null);
+  const [recalculating, setRecalculating] = useState(false);
 
   useEffect(() => {
     let cancel = false;
@@ -66,7 +67,20 @@ export function App() {
   }, [selected]);
 
   const current = workshops.find((shop) => shop.id === selected);
-  const busy = loadingList || loadingView;
+  const busy = loadingList || loadingView || recalculating;
+
+  async function recalculate() {
+    setRecalculating(true);
+    setError("");
+    try {
+      await readJson(await fetch("/api/workshops/recalculate", { method: "POST" }));
+      setReloadToken((token) => token + 1);
+    } catch (reason: unknown) {
+      setError(message(reason));
+    } finally {
+      setRecalculating(false);
+    }
+  }
 
   return (
     <div className="app">
@@ -79,7 +93,7 @@ export function App() {
           className="recalc"
           type="button"
           disabled={busy}
-          onClick={() => setReloadToken((token) => token + 1)}
+          onClick={() => void recalculate()}
         >
           Преизчисли
         </button>

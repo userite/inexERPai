@@ -17,6 +17,7 @@ function line(patch: Partial<RawLine> & Pick<RawLine, "izdId" | "vid">): RawLine
     dat1: patch.dat1 ?? "2026-03-01",
     datp: patch.datp ?? "2026-03-01",
     lk: patch.lk ?? null,
+    resurs: patch.resurs ?? null,
     zgp: patch.zgp ?? null,
     nal: patch.nal ?? null,
   };
@@ -50,6 +51,14 @@ describe("buildWorkshop", () => {
     ]);
 
     assert.equal(view.products[0].lk, "4");
+
+    const shown = buildWorkshop([
+      line({ izdId: 1, vid: "I", lk: 35, resurs: 6 }),
+      line({ izdId: 2, vid: "D", idgnm: 10, ime: "Ротор", grp: "РОТОР", lk: 10, resurs: 2 }),
+      line({ izdId: 3, vid: "D", idgnm: 10, ime: "Ротор", grp: "РОТОР", lk: 25, resurs: 4 }),
+    ]);
+    assert.equal(shown.products[0].lk, "35 + 6");
+    assert.equal(shown.groups[0].rows[0].lk, "35 + 6");
     assert.equal(view.products[0].zgp, "3");
     assert.deepEqual(
       view.groups[0].rows.map((row) => [row.name, row.lk, row.zgp, row.nal]),

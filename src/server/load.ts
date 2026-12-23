@@ -51,6 +51,7 @@ export async function loadWorkshop(id: number): Promise<WorkshopView | null> {
       p.dat1,
       i.datp,
       lk.lk_kol AS lk,
+      r.resurs,
       zgp.zgp_kol AS zgp,
       nal.nal_moi AS nal
     FROM razpad r
