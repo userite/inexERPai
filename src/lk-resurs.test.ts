@@ -42,6 +42,23 @@ describe("extraWholeUnits", () => {
     assert.equal(extraWholeUnits(10, 4, []), 6);
   });
 
+  it("пропуска компонент без положително razpad.pril и не спира сметката", () => {
+    const extra = extraWholeUnits(20, 4, [
+      { id: 50388445, idgnm: 10, pril: 0, nal: 1 },
+      { id: 2, idgnm: 11, pril: null, nal: null },
+      { id: 3, idgnm: 12, pril: -2, nal: 3 },
+      { id: 4, idgnm: 13, pril: 2, nal: 18 },
+    ]);
+    assert.equal(extra, 9);
+  });
+
+  it("ако всички компоненти са без положително pril, остава целият остатък до плана", () => {
+    assert.equal(
+      extraWholeUnits(10, 4, [{ id: 50388445, idgnm: null, pril: 0, nal: null }]),
+      6,
+    );
+  });
+
   it("спира, ако наличността на компонент не е прочетена", () => {
     assert.throws(
       () => extraWholeUnits(10, 0, [{ id: 7, idgnm: 10, pril: 1, nal: null }]),

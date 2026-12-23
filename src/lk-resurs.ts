@@ -38,13 +38,13 @@ export function extraWholeUnits(
   if (components.length === 0) return remaining;
 
   let launchable = remaining;
+  let used = 0;
   for (const component of components) {
+    const perParent = asFinite(component.pril);
+    if (perParent == null || perParent <= 0) continue;
+    used += 1;
     if (component.idgnm == null) {
       throw new LkResursError(`Компонент ${component.id} няма idgnm, наличността не може да се прочете.`);
-    }
-    const perParent = asFinite(component.pril);
-    if (perParent == null || perParent <= 0) {
-      throw new LkResursError(`Компонент ${component.id} няма положително razpad.pril.`);
     }
     const stock = asFinite(component.nal);
     if (stock == null) {
@@ -53,6 +53,7 @@ export function extraWholeUnits(
     const fromStock = wholeUnits(Math.max(0, stock) / perParent);
     if (fromStock < launchable) launchable = fromStock;
   }
+  if (used === 0) return remaining;
   return launchable;
 }
 
