@@ -183,11 +183,24 @@ function Schedule({
       {view.groups.map((group) => (
         <section key={group.name || "none"}>
           {group.name ? <h3>{group.name}</h3> : null}
-          <table>
+          <table className="details">
+            <colgroup>
+              <col className="col-name" />
+              <col className="col-client" />
+              <col className="col-product" />
+              <col className="col-due" />
+              <col className="col-num" />
+              <col className="col-num" />
+              <col className="col-num" />
+              <col className="col-stock" />
+            </colgroup>
             <thead>
               <tr>
                 <th>Детайл</th>
+                <th>Клиент</th>
+                <th>Изделие</th>
                 <th className="due">Срок</th>
+                <th className="num">План</th>
                 <th className="num">LK</th>
                 <th className="num">ZGP</th>
                 <th className="num">Наличност</th>
@@ -228,57 +241,40 @@ function DetailRows({
   return (
     <>
       <tr
-        className={selectedRow === rowKey ? "selected" : undefined}
+        className={selectedRow === rowKey ? "selected" : "sum"}
         onClick={() => onSelectRow(rowKey)}
       >
         <td>{row.name}</td>
+        <td></td>
+        <td></td>
         <td className="due">{formatDue(row.due)}</td>
+        <td className="num">{row.plan}</td>
         <td className="num">{row.lk}</td>
         <td className="num">{row.zgp}</td>
         <td className="num">{row.nal}</td>
       </tr>
-      {row.sources.length > 0 ? (
-        <tr className="sources">
-          <td colSpan={5}>
-            <table>
-              <thead>
-                <tr>
-                  <th>Поръчка</th>
-                  <th>Клиент</th>
-                  <th>Изделие</th>
-                  <th className="num">План</th>
-                  <th className="due">Срок</th>
-                  <th className="num">LK</th>
-                  <th className="num">ZGP</th>
-                </tr>
-              </thead>
-              <tbody>
-                {row.sources.map((source) => {
-                  const key = `s-${source.razpadId}`;
-                  return (
-                    <tr
-                      key={source.razpadId}
-                      className={selectedRow === key ? "selected" : undefined}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        onSelectRow(key);
-                      }}
-                    >
-                      <td>{source.orderNo}</td>
-                      <td>{source.client}</td>
-                      <td>{source.product}</td>
-                      <td className="num">{source.plan}</td>
-                      <td className="due">{formatDue(source.due)}</td>
-                      <td className="num">{source.lk}</td>
-                      <td className="num">{source.zgp}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </td>
-        </tr>
-      ) : null}
+      {row.sources.map((source) => {
+        const key = `s-${source.razpadId}`;
+        return (
+          <tr
+            key={source.razpadId}
+            className={selectedRow === key ? "selected source" : "source"}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelectRow(key);
+            }}
+          >
+            <td>{source.orderNo}</td>
+            <td>{source.client}</td>
+            <td>{source.product}</td>
+            <td className="due">{formatDue(source.due)}</td>
+            <td className="num">{source.plan}</td>
+            <td className="num">{source.lk}</td>
+            <td className="num">{source.zgp}</td>
+            <td className="num">{source.nal}</td>
+          </tr>
+        );
+      })}
     </>
   );
 }

@@ -17,8 +17,7 @@ export type RawLine = {
   productIme: string | null;
   productOzn: string | null;
   grp: string | null;
-  dat1: unknown;
-  datp: unknown;
+  dat2: unknown;
   lk: unknown;
   resurs: unknown;
   zgp: unknown;
@@ -46,12 +45,14 @@ export type DetailSource = {
   due: string | null;
   lk: string;
   zgp: string;
+  nal: string;
 };
 
 export type DetailRow = {
   idgnm: number;
   name: string;
   due: string | null;
+  plan: string;
   lk: string;
   zgp: string;
   nal: string;
@@ -117,7 +118,7 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
   const details = new Map<number, DetailAcc>();
 
   for (const line of lines) {
-    const due = earlierDate(asDate(line.dat1), asDate(line.datp));
+    const due = asDate(line.dat2);
     const lk = asQty(line.lk);
     const resurs = asQty(line.resurs);
     const zgp = asQty(line.zgp);
@@ -154,11 +155,12 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
       orderNo: orderLabel(line.nod, line.nop),
       client: line.client?.trim() ?? "",
       product: displayName(line.productIme, line.productOzn),
-      plan: detailPlan(line.pril, line.spril),
+      plan: detailPlanQty(line.pril, line.spril),
       due,
       lk,
       resurs,
       zgp,
+      nal,
     };
     if (!current) {
       details.set(line.idgnm, { name, grp, due, lk, resurs, zgp, nal, sources: [source] });
@@ -179,6 +181,7 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
       idgnm,
       name: detail.name,
       due: detail.due,
+      plan: formatQty(sumPlans(detail.sources)),
       lk: formatLkCell(formatQty(detail.lk), formatQty(detail.resurs)),
       zgp: formatQty(detail.zgp),
       nal: formatQty(detail.nal, 4),
@@ -190,10 +193,11 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
           orderNo: source.orderNo,
           client: source.client,
           product: source.product,
-          plan: source.plan,
+          plan: formatQty(source.plan),
           due: source.due,
           lk: formatLkCell(formatQty(source.lk), formatQty(source.resurs)),
           zgp: formatQty(source.zgp),
+          nal: formatQty(source.nal, 4),
         })),
     });
     groups.set(detail.grp, rows);
@@ -237,18 +241,23 @@ type DetailSourceAcc = {
   orderNo: string;
   client: string;
   product: string;
-  plan: string;
+  plan: number | null;
   due: string | null;
   lk: number | null;
   resurs: number | null;
   zgp: number | null;
+  nal: number | null;
 };
 
-function detailPlan(productPlan: unknown, spril: unknown): string {
+function detailPlanQty(productPlan: unknown, spril: unknown): number | null {
   const plan = asQty(productPlan);
   const cumulative = asQty(spril);
-  if (plan == null || cumulative == null) return "";
-  return formatPlan(plan * cumulative);
+  if (plan == null || cumulative == null) return null;
+  return plan * cumulative;
+}
+
+function sumPlans(sources: DetailSourceAcc[]): number | null {
+  return sources.reduce<number | null>((total, source) => addQty(total, source.plan), null);
 }
 
 function asQty(value: unknown): number | null {

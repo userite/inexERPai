@@ -82,6 +82,7 @@ export async function recalculateResurs(): Promise<RecalcSummary> {
   const tx = new sql.Transaction(pool);
   await tx.begin();
   try {
+    await new sql.Request(tx).batch("SET CONTEXT_INFO 0x234");
     for (const item of updates) {
       await new sql.Request(tx)
         .input("id", sql.Int, item.id)
@@ -92,8 +93,14 @@ export async function recalculateResurs(): Promise<RecalcSummary> {
           WHERE id = @id
         `);
     }
+    await new sql.Request(tx).batch("SET CONTEXT_INFO 0x0");
     await tx.commit();
   } catch (error) {
+    try {
+      await new sql.Request(tx).batch("SET CONTEXT_INFO 0x0");
+    } catch {
+      // Връщаме контекста, дори ако самият запис вече е спрял.
+    }
     await tx.rollback();
     throw error;
   }

@@ -18,8 +18,7 @@ function line(patch: Partial<RawLine> & Pick<RawLine, "izdId" | "vid">): RawLine
     productIme: patch.productIme ?? "Двигател",
     productOzn: patch.productOzn ?? null,
     grp: patch.grp ?? null,
-    dat1: patch.dat1 ?? "2026-03-01",
-    datp: patch.datp ?? "2026-03-01",
+    dat2: patch.dat2 ?? "2026-03-01",
     lk: patch.lk ?? null,
     resurs: patch.resurs ?? null,
     zgp: patch.zgp ?? null,
@@ -28,11 +27,11 @@ function line(patch: Partial<RawLine> & Pick<RawLine, "izdId" | "vid">): RawLine
 }
 
 describe("buildWorkshop", () => {
-  it("поставя изделията по по-ранната дата, а при равен срок по име", () => {
+  it("поставя изделията по pro_por.dat2, а при равен срок по име", () => {
     const view = buildWorkshop([
-      line({ izdId: 1, vid: "I", ime: "Бета", dat1: "2026-04-01", datp: "2026-04-15" }),
-      line({ izdId: 2, vid: "I", ime: "Алфа", dat1: "2026-02-01", datp: "2026-05-01" }),
-      line({ izdId: 3, vid: "I", ime: "Алфа две", ozn: "Б", dat1: "2026-02-01", datp: "2026-02-01" }),
+      line({ izdId: 1, vid: "I", ime: "Бета", dat2: "2026-04-01" }),
+      line({ izdId: 2, vid: "I", ime: "Алфа", dat2: "2026-02-01" }),
+      line({ izdId: 3, vid: "I", ime: "Алфа две", ozn: "Б", dat2: "2026-02-01" }),
     ]);
 
     assert.deepEqual(view.products.map((row) => [row.name, row.due]), [
@@ -75,11 +74,11 @@ describe("buildWorkshop", () => {
 
   it("групира детайлите по име на група, празната е последна, а вътре реди по срок", () => {
     const view = buildWorkshop([
-      line({ izdId: 1, vid: "D", idgnm: 10, ime: "Ротор", ozn: "Б", grp: "РОТОР", dat1: "2026-05-01", datp: "2026-04-01" }),
-      line({ izdId: 2, vid: "D", idgnm: 10, ime: "Ротор", ozn: "Б", grp: "РОТОР", dat1: "2026-01-15", datp: "2026-03-01" }),
-      line({ izdId: 3, vid: "D", idgnm: 11, ime: "Ротор", ozn: "А", grp: "РОТОР", dat1: "2026-02-01", datp: "2026-02-01" }),
-      line({ izdId: 4, vid: "D", idgnm: 12, ime: "Статор", grp: "СТАТОР", dat1: "2026-01-01", datp: "2026-01-01" }),
-      line({ izdId: 5, vid: "O", idgnm: 13, ime: "Вал", grp: null, dat1: "2026-06-01", datp: null }),
+      line({ izdId: 1, vid: "D", idgnm: 10, ime: "Ротор", ozn: "Б", grp: "РОТОР", dat2: "2026-04-01" }),
+      line({ izdId: 2, vid: "D", idgnm: 10, ime: "Ротор", ozn: "Б", grp: "РОТОР", dat2: "2026-01-15" }),
+      line({ izdId: 3, vid: "D", idgnm: 11, ime: "Ротор", ozn: "А", grp: "РОТОР", dat2: "2026-02-01" }),
+      line({ izdId: 4, vid: "D", idgnm: 12, ime: "Статор", grp: "СТАТОР", dat2: "2026-01-01" }),
+      line({ izdId: 5, vid: "O", idgnm: 13, ime: "Вал", grp: null, dat2: "2026-06-01" }),
       line({ izdId: 6, vid: "I", idgnm: 99, ime: "Двигател" }),
     ]);
 
@@ -108,8 +107,7 @@ describe("buildWorkshop", () => {
         productOzn: "A",
         pril: 4,
         spril: 2,
-        dat1: "2026-04-01",
-        datp: "2026-04-01",
+        dat2: "2026-04-01",
         lk: 3,
         resurs: 1,
         zgp: 1,
@@ -128,8 +126,7 @@ describe("buildWorkshop", () => {
         productIme: "Двигател",
         pril: 5,
         spril: 2,
-        dat1: "2026-03-01",
-        datp: "2026-03-01",
+        dat2: "2026-03-01",
         lk: 6,
         resurs: 2,
         zgp: 0,
@@ -140,18 +137,27 @@ describe("buildWorkshop", () => {
     const row = view.groups[0].rows[0];
     assert.equal(row.lk, "9 + 3");
     assert.equal(row.zgp, "1");
+    assert.equal(row.plan, "18");
+    assert.equal(row.due, "2026-03-01");
+    assert.equal(row.nal, "8");
     assert.deepEqual(
-      row.sources.map((source) => [source.orderNo, source.client, source.product, source.plan, source.due, source.lk, source.zgp]),
+      row.sources.map((source) => [source.orderNo, source.client, source.product, source.due, source.plan, source.lk, source.zgp, source.nal]),
       [
-        ["100.1", "Бета", "Двигател", "10", "2026-03-01", "6 + 2", "0"],
-        ["100.2", "Алфа", "Двигател A", "8", "2026-04-01", "3 + 1", "1"],
+        ["100.1", "Бета", "Двигател", "2026-03-01", "10", "6 + 2", "0", "8"],
+        ["100.2", "Алфа", "Двигател A", "2026-04-01", "8", "3 + 1", "1", "8"],
       ],
     );
   });
 });
 
 describe("dates", () => {
-  it("взема по-малката дата и я показва без отместване", () => {
+  it("взема pro_por.dat2 и я показва без отместване", () => {
+    const view = buildWorkshop([
+      line({ izdId: 1, vid: "I", dat2: "2025-11-08" }),
+      line({ izdId: 2, vid: "D", idgnm: 10, ime: "Ротор", dat2: "2025-11-05" }),
+    ]);
+    assert.equal(view.products[0].due, "2025-11-08");
+    assert.equal(view.groups[0].rows[0].due, "2025-11-05");
     assert.equal(earlierDate("2025-11-08", "2025-11-05"), "2025-11-05");
     assert.equal(formatDue("2025-11-05"), "05.11.2025");
   });

@@ -84,7 +84,7 @@
 
     <section class="panel">
       <h2>Преизчисли на план-графика</h2>
-      <p><code>POST /api/workshops/recalculate</code> записва в <code>razpad.resurs</code> целите бройки, които още могат да получат LK. Следващо натискане презаписва същата колона с текущата стойност.</p>
+      <p><code>POST /api/workshops/recalculate</code> записва в <code>razpad.resurs</code> целите бройки, които още могат да получат LK. Следващо натискане презаписва същата колона с текущата стойност. Записът е в една връзка и една транзакция: <code>SET CONTEXT_INFO 0x234</code>, <code>UPDATE razpad SET resurs</code>, <code>SET CONTEXT_INFO 0x0</code>. Тригерът на <code>razpad</code> се пропуска само при това преизчисление.</p>
       <ul>
         <li>Вече генерирано LK: <code>SUM(opc.dvikol)</code> при <code>opc.vid = '&gt;'</code>, по <code>opc.idrazpad</code>.</li>
         <li>План: изделие <code>pro_izd.pril</code>; детайл <code>pro_izd.pril * razpad.spril</code>.</li>
@@ -95,7 +95,8 @@
         <li>Колоната LK показва например <code>35 + 6</code>: 35 е генерираното LK, 6 е <code>razpad.resurs</code>.</li>
         <li>Ако колона или наличност на компонент не може да се прочете, записът спира и не се пишат измислени числа.</li>
         <li>Отварянето на страницата, смяната на звено и презареждането след бутона само четат графика. Те не пишат <code>razpad.resurs</code>.</li>
-        <li>Под събрания детайл всеки ред на поръчка показва поръчка, клиент, изделие, план, срок, LK и ZGP.</li>
+        <li>Под събрания детайл редът на поръчката е в същата таблица. Колоните Срок, План, LK, ZGP и Наличност съвпадат с тези на събрания ред. Редът на поръчката показва и номер, клиент и изделие.</li>
+        <li>Срокът на графика е <code>pro_por.dat2</code>.</li>
       </ul>
     </section>
 
