@@ -323,9 +323,7 @@ function DetailRows({
         className={selectedRow === rowKey ? "selected" : "sum"}
         onClick={() => onSelectRow(rowKey)}
       >
-        <td>{row.name}</td>
-        <td></td>
-        <td></td>
+        <td colSpan={3}>{row.name}</td>
         <td className="due">{formatDue(row.due)}</td>
         <td className="num">{row.plan}</td>
         <td className="num">{row.lk}</td>
