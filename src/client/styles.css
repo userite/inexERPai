@@ -76,13 +76,13 @@ button {
 }
 
 button[aria-current="true"] {
-  background: #4a3424;
+  background: #5c3317;
   color: #f8efe3;
 }
 
 button.recalc {
   padding: 0.5rem 0.9rem;
-  background: #4a3424;
+  background: #5c3317;
   color: #f8efe3;
 }
 
@@ -172,7 +172,7 @@ tbody tr {
 }
 
 tbody tr.selected td {
-  background: #4a3424;
+  background: #5c3317;
   color: #f8efe3;
 }
 
@@ -192,7 +192,7 @@ tbody tr.source td:first-child {
 }
 
 tbody tr.source.selected td {
-  background: #4a3424;
+  background: #5c3317;
   color: #f8efe3;
 }
 
