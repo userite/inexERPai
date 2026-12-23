@@ -3,15 +3,19 @@ import { formatLkCell } from "./lk-resurs";
 const bg = new Intl.Collator("bg");
 
 export type RawLine = {
+  razpadId: number;
   idgnm: number | null;
   izdId: number;
   vid: string | null;
   nod: unknown;
   nop: unknown;
   pril: unknown;
+  spril: unknown;
   client: string | null;
   ime: string | null;
   ozn: string | null;
+  productIme: string | null;
+  productOzn: string | null;
   grp: string | null;
   dat1: unknown;
   datp: unknown;
@@ -33,6 +37,17 @@ export type ProductRow = {
   nal: string;
 };
 
+export type DetailSource = {
+  razpadId: number;
+  orderNo: string;
+  client: string;
+  product: string;
+  plan: string;
+  due: string | null;
+  lk: string;
+  zgp: string;
+};
+
 export type DetailRow = {
   idgnm: number;
   name: string;
@@ -40,6 +55,7 @@ export type DetailRow = {
   lk: string;
   zgp: string;
   nal: string;
+  sources: DetailSource[];
 };
 
 export type DetailGroup = {
@@ -133,8 +149,19 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
     const current = details.get(line.idgnm);
     const name = displayName(line.ime, line.ozn);
     const grp = line.grp?.trim() ?? "";
+    const source: DetailSourceAcc = {
+      razpadId: line.razpadId,
+      orderNo: orderLabel(line.nod, line.nop),
+      client: line.client?.trim() ?? "",
+      product: displayName(line.productIme, line.productOzn),
+      plan: detailPlan(line.pril, line.spril),
+      due,
+      lk,
+      resurs,
+      zgp,
+    };
     if (!current) {
-      details.set(line.idgnm, { name, grp, due, lk, resurs, zgp, nal });
+      details.set(line.idgnm, { name, grp, due, lk, resurs, zgp, nal, sources: [source] });
       continue;
     }
     current.due = earlierDate(current.due, due);
@@ -142,6 +169,7 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
     current.resurs = addQty(current.resurs, resurs);
     current.zgp = addQty(current.zgp, zgp);
     current.nal = keepQty(current.nal, nal);
+    current.sources.push(source);
   }
 
   const groups = new Map<string, DetailRow[]>();
@@ -154,6 +182,19 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
       lk: formatLkCell(formatQty(detail.lk), formatQty(detail.resurs)),
       zgp: formatQty(detail.zgp),
       nal: formatQty(detail.nal, 4),
+      sources: detail.sources
+        .slice()
+        .sort(compareSources)
+        .map((source) => ({
+          razpadId: source.razpadId,
+          orderNo: source.orderNo,
+          client: source.client,
+          product: source.product,
+          plan: source.plan,
+          due: source.due,
+          lk: formatLkCell(formatQty(source.lk), formatQty(source.resurs)),
+          zgp: formatQty(source.zgp),
+        })),
     });
     groups.set(detail.grp, rows);
   }
@@ -189,7 +230,26 @@ type DetailAcc = {
   resurs: number | null;
   zgp: number | null;
   nal: number | null;
+  sources: DetailSourceAcc[];
 };
+type DetailSourceAcc = {
+  razpadId: number;
+  orderNo: string;
+  client: string;
+  product: string;
+  plan: string;
+  due: string | null;
+  lk: number | null;
+  resurs: number | null;
+  zgp: number | null;
+};
+
+function detailPlan(productPlan: unknown, spril: unknown): string {
+  const plan = asQty(productPlan);
+  const cumulative = asQty(spril);
+  if (plan == null || cumulative == null) return "";
+  return formatPlan(plan * cumulative);
+}
 
 function asQty(value: unknown): number | null {
   if (value == null || value === "") return null;
@@ -216,6 +276,10 @@ function compareProducts(left: ProductAcc, right: ProductAcc): number {
 
 function compareRows(left: DetailRow, right: DetailRow): number {
   return compareDue(left.due, right.due) || bg.compare(left.name, right.name) || left.idgnm - right.idgnm;
+}
+
+function compareSources(left: DetailSourceAcc, right: DetailSourceAcc): number {
+  return compareDue(left.due, right.due) || bg.compare(left.orderNo, right.orderNo) || left.razpadId - right.razpadId;
 }
 
 function compareGroups(left: DetailGroup, right: DetailGroup): number {

@@ -22,6 +22,7 @@ async function handle(
       send(res, 200, await listWorkshops());
       return;
     }
+    // GET само чете. Записът в razpad.resurs е само POST /api/workshops/recalculate.
     if (req.method === "POST" && url.pathname === "/api/workshops/recalculate") {
       send(res, 200, await recalculateResurs());
       return;

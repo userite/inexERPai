@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatDue, type DetailGroup, type ProductRow } from "../schedule";
+import { formatDue, type DetailGroup, type DetailRow, type ProductRow } from "../schedule";
 
 type Workshop = { id: number; name: string };
 type View = { products: ProductRow[]; groups: DetailGroup[] };
@@ -197,23 +197,88 @@ function Schedule({
               {group.rows.map((row) => {
                 const key = `d-${row.idgnm}`;
                 return (
-                  <tr
+                  <DetailRows
                     key={row.idgnm}
-                    className={selectedRow === key ? "selected" : undefined}
-                    onClick={() => onSelectRow(key)}
-                  >
-                    <td>{row.name}</td>
-                    <td className="due">{formatDue(row.due)}</td>
-                    <td className="num">{row.lk}</td>
-                    <td className="num">{row.zgp}</td>
-                    <td className="num">{row.nal}</td>
-                  </tr>
+                    row={row}
+                    selectedRow={selectedRow}
+                    onSelectRow={onSelectRow}
+                    rowKey={key}
+                  />
                 );
               })}
             </tbody>
           </table>
         </section>
       ))}
+    </>
+  );
+}
+
+function DetailRows({
+  row,
+  rowKey,
+  selectedRow,
+  onSelectRow,
+}: {
+  row: DetailRow;
+  rowKey: string;
+  selectedRow: string | null;
+  onSelectRow: (key: string) => void;
+}) {
+  return (
+    <>
+      <tr
+        className={selectedRow === rowKey ? "selected" : undefined}
+        onClick={() => onSelectRow(rowKey)}
+      >
+        <td>{row.name}</td>
+        <td className="due">{formatDue(row.due)}</td>
+        <td className="num">{row.lk}</td>
+        <td className="num">{row.zgp}</td>
+        <td className="num">{row.nal}</td>
+      </tr>
+      {row.sources.length > 0 ? (
+        <tr className="sources">
+          <td colSpan={5}>
+            <table>
+              <thead>
+                <tr>
+                  <th>Поръчка</th>
+                  <th>Клиент</th>
+                  <th>Изделие</th>
+                  <th className="num">План</th>
+                  <th className="due">Срок</th>
+                  <th className="num">LK</th>
+                  <th className="num">ZGP</th>
+                </tr>
+              </thead>
+              <tbody>
+                {row.sources.map((source) => {
+                  const key = `s-${source.razpadId}`;
+                  return (
+                    <tr
+                      key={source.razpadId}
+                      className={selectedRow === key ? "selected" : undefined}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        onSelectRow(key);
+                      }}
+                    >
+                      <td>{source.orderNo}</td>
+                      <td>{source.client}</td>
+                      <td>{source.product}</td>
+                      <td className="num">{source.plan}</td>
+                      <td className="due">{formatDue(source.due)}</td>
+                      <td className="num">{source.lk}</td>
+                      <td className="num">{source.zgp}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </td>
+        </tr>
+      ) : null}
     </>
   );
 }

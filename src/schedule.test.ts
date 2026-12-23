@@ -4,15 +4,19 @@ import { buildWorkshop, earlierDate, formatDue, type RawLine } from "./schedule"
 
 function line(patch: Partial<RawLine> & Pick<RawLine, "izdId" | "vid">): RawLine {
   return {
+    razpadId: patch.razpadId ?? patch.izdId,
     idgnm: patch.idgnm ?? null,
     izdId: patch.izdId,
     vid: patch.vid,
     nod: patch.nod ?? "6031",
     nop: patch.nop ?? 1,
     pril: patch.pril ?? 10,
+    spril: patch.spril ?? 1,
     client: patch.client ?? "Клиент",
     ime: patch.ime ?? "Изделие",
     ozn: patch.ozn ?? null,
+    productIme: patch.productIme ?? "Двигател",
+    productOzn: patch.productOzn ?? null,
     grp: patch.grp ?? null,
     dat1: patch.dat1 ?? "2026-03-01",
     datp: patch.datp ?? "2026-03-01",
@@ -86,6 +90,63 @@ describe("buildWorkshop", () => {
       ["Ротор А", "2026-02-01"],
     ]);
     assert.equal(view.groups[2].rows[0].name, "Вал");
+  });
+
+  it("под събрания детайл пази отделните поръчки с клиент, изделие и план", () => {
+    const view = buildWorkshop([
+      line({
+        razpadId: 21,
+        izdId: 2,
+        vid: "D",
+        idgnm: 10,
+        ime: "Ротор",
+        grp: "РОТОР",
+        nod: "100",
+        nop: 2,
+        client: "Алфа",
+        productIme: "Двигател",
+        productOzn: "A",
+        pril: 4,
+        spril: 2,
+        dat1: "2026-04-01",
+        datp: "2026-04-01",
+        lk: 3,
+        resurs: 1,
+        zgp: 1,
+        nal: 8,
+      }),
+      line({
+        razpadId: 22,
+        izdId: 3,
+        vid: "D",
+        idgnm: 10,
+        ime: "Ротор",
+        grp: "РОТОР",
+        nod: "100",
+        nop: 1,
+        client: "Бета",
+        productIme: "Двигател",
+        pril: 5,
+        spril: 2,
+        dat1: "2026-03-01",
+        datp: "2026-03-01",
+        lk: 6,
+        resurs: 2,
+        zgp: 0,
+        nal: 8,
+      }),
+    ]);
+
+    const row = view.groups[0].rows[0];
+    assert.equal(row.lk, "9 + 3");
+    assert.equal(row.zgp, "1");
+    assert.deepEqual(
+      row.sources.map((source) => [source.orderNo, source.client, source.product, source.plan, source.due, source.lk, source.zgp]),
+      [
+        ["100.1", "Бета", "Двигател", "10", "2026-03-01", "6 + 2", "0"],
+        ["100.2", "Алфа", "Двигател A", "8", "2026-04-01", "3 + 1", "1"],
+      ],
+    );
   });
 });
 

@@ -38,15 +38,19 @@ export async function loadWorkshop(id: number): Promise<WorkshopView | null> {
 
   const result = await pool.request().input("id", sql.Int, id).query(`
     SELECT
+      r.id AS razpadId,
       r.idgnm,
       i.id AS izdId,
       RTRIM(r.vid) AS vid,
       p.nod,
       i.nop,
       i.pril,
+      r.spril,
       k.ime AS client,
       CASE WHEN RTRIM(r.vid) = 'I' THEN pg.ime ELSE g.ime END AS ime,
       CASE WHEN RTRIM(r.vid) = 'I' THEN pg.ozn ELSE g.ozn END AS ozn,
+      pg.ime AS productIme,
+      pg.ozn AS productOzn,
       grp.ime AS grp,
       p.dat1,
       i.datp,
