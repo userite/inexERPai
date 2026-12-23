@@ -1,6 +1,6 @@
 :root {
   color: #1c1915;
-  background: #f3efe6;
+  background: #f4eadc;
   font-family: "Segoe UI", sans-serif;
   font-size: 16px;
   line-height: 1.4;
@@ -28,7 +28,7 @@ header {
 
 .mark {
   margin: 0;
-  color: #6d6458;
+  color: #756454;
   font-size: 0.8rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -55,14 +55,14 @@ nav {
   flex-direction: column;
   gap: 0.25rem;
   padding: 0.75rem;
-  background: #fffdf8;
-  border: 1px solid #e3daca;
+  background: #fff8ee;
+  border: 1px solid #e6d3b8;
   border-radius: 12px;
 }
 
 .nav-title, .muted {
   margin: 0.2rem 0.4rem 0.45rem;
-  color: #6d6458;
+  color: #756454;
 }
 
 button {
@@ -77,13 +77,13 @@ button {
 
 button[aria-current="true"] {
   background: #4a3424;
-  color: #f7f3ea;
+  color: #f8efe3;
 }
 
 button.recalc {
   padding: 0.5rem 0.9rem;
   background: #4a3424;
-  color: #f7f3ea;
+  color: #f8efe3;
 }
 
 button.recalc:disabled {
@@ -119,8 +119,8 @@ h3 {
 table {
   width: 100%;
   border-collapse: collapse;
-  background: #fffdf8;
-  border: 1px solid #e3daca;
+  background: #fff8ee;
+  border: 1px solid #e6d3b8;
   border-radius: 12px;
   overflow: hidden;
   line-height: 1.2;
@@ -147,7 +147,7 @@ table.details td.breakdown,
 tr.breakdown td.breakdown {
   white-space: normal;
   overflow: visible;
-  background: #f7f3ea;
+  background: #f8efe3;
   padding: 0.12rem 0.55rem 0.2rem 1.15rem;
   font-size: 0.86rem;
 }
@@ -164,7 +164,7 @@ th, td {
   padding: 0.18rem 0.55rem;
   text-align: left;
   vertical-align: middle;
-  border-bottom: 1px solid #eee6d8;
+  border-bottom: 1px solid #efe0cc;
 }
 
 tbody tr {
@@ -173,7 +173,7 @@ tbody tr {
 
 tbody tr.selected td {
   background: #4a3424;
-  color: #f7f3ea;
+  color: #f8efe3;
 }
 
 tbody tr.sum td {
@@ -181,7 +181,7 @@ tbody tr.sum td {
 }
 
 tbody tr.source td {
-  background: #f7f3ea;
+  background: #f8efe3;
   font-size: 0.92rem;
   padding-top: 0.08rem;
   padding-bottom: 0.08rem;
@@ -193,11 +193,11 @@ tbody tr.source td:first-child {
 
 tbody tr.source.selected td {
   background: #4a3424;
-  color: #f7f3ea;
+  color: #f8efe3;
 }
 
 th {
-  color: #6d6458;
+  color: #756454;
   font-size: 0.78rem;
   font-weight: 650;
 }
