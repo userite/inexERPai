@@ -26,6 +26,7 @@ export type RawLine = {
 
 export type ProductRow = {
   izdId: number;
+  razpadId: number;
   orderNo: string;
   client: string;
   name: string;
@@ -128,6 +129,7 @@ export function buildWorkshop(lines: RawLine[]): WorkshopView {
       if (!existing) {
         products.set(line.izdId, {
           izdId: line.izdId,
+          razpadId: line.razpadId,
           orderNo: orderLabel(line.nod, line.nop),
           client: line.client?.trim() ?? "",
           name: displayName(line.ime, line.ozn),

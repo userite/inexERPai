@@ -151,6 +151,11 @@ async def api_workshops() -> Response:
     return await _proxy_schedule("/api/workshops")
 
 
+@app.get("/api/workshops/{workshop_id}/breakdown")
+async def api_workshop_breakdown(workshop_id: int) -> Response:
+    return await _proxy_schedule(f"/api/workshops/{workshop_id}/breakdown")
+
+
 @app.get("/api/workshops/{workshop_id}")
 async def api_workshop(workshop_id: int) -> Response:
     return await _proxy_schedule(f"/api/workshops/{workshop_id}")

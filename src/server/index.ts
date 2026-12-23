@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { publicError } from "./env";
 import { sqlPassword } from "./db";
+import { loadBreakdown } from "./breakdown";
 import { listWorkshops, loadWorkshop } from "./load";
 import { recalculateResurs } from "./recalc";
 import { LkResursError } from "../lk-resurs";
@@ -25,6 +26,11 @@ async function handle(
     // GET само чете. Записът в razpad.resurs е само POST /api/workshops/recalculate.
     if (req.method === "POST" && url.pathname === "/api/workshops/recalculate") {
       send(res, 200, await recalculateResurs());
+      return;
+    }
+    const breakdown = /^\/api\/workshops\/(\d+)\/breakdown$/.exec(url.pathname);
+    if (req.method === "GET" && breakdown) {
+      send(res, 200, await loadBreakdown(Number(breakdown[1])));
       return;
     }
     const match = /^\/api\/workshops\/(\d+)$/.exec(url.pathname);

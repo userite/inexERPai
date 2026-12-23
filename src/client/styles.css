@@ -91,6 +91,11 @@ button.recalc:disabled {
   cursor: default;
 }
 
+.actions {
+  display: flex;
+  gap: 0.45rem;
+}
+
 main h2 {
   margin: 0 0 1rem;
   font-size: 1.35rem;
@@ -129,6 +134,23 @@ table.details td {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+table.details td.breakdown,
+tr.breakdown td.breakdown {
+  white-space: normal;
+  overflow: visible;
+  background: #f7f3ea;
+  padding: 0.12rem 0.55rem 0.2rem 1.15rem;
+  font-size: 0.86rem;
+}
+
+tr.breakdown p {
+  margin: 0.04rem 0;
+}
+
+tr.breakdown {
+  cursor: default;
 }
 
 th, td {

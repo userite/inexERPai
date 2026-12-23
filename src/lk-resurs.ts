@@ -62,6 +62,51 @@ export function formatLkCell(generated: string, resurs: string): string {
   return `${generated || "0"} + ${resurs}`;
 }
 
+export type ComponentBreakdown = {
+  id: number;
+  idgnm: number | null;
+  pril: number | null;
+  nal: number | null;
+  units: number | null;
+  skipped: boolean;
+};
+
+export type LkBreakdown = {
+  plan: number | null;
+  generated: number;
+  remainder: number | null;
+  components: ComponentBreakdown[];
+};
+
+/** Само за показване. Не записва и не спира, ако един компонент не се чете. */
+export function lkBreakdown(
+  plan: number | null,
+  generatedLk: unknown,
+  components: ComponentStock[],
+): LkBreakdown {
+  const generated = asFinite(generatedLk) ?? 0;
+  const remainder = plan == null ? null : Math.max(0, plan - generated);
+  return {
+    plan,
+    generated,
+    remainder,
+    components: components.map((component) => {
+      const pril = asFinite(component.pril);
+      const nal = asFinite(component.nal);
+      const skipped = pril == null || pril <= 0;
+      const units = skipped || nal == null ? null : wholeUnits(Math.max(0, nal) / pril);
+      return {
+        id: component.id,
+        idgnm: component.idgnm,
+        pril,
+        nal,
+        units,
+        skipped,
+      };
+    }),
+  };
+}
+
 function wholeUnits(value: number): number {
   if (!Number.isFinite(value) || value <= 0) return 0;
   return Math.floor(value + 1e-9);

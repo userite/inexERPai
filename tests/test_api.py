@@ -17,7 +17,10 @@ def test_health_and_catalog():
 
     catalog = client.get("/api/catalog").json()
     ids = {item["id"] for item in catalog["endpoints"]}
-    assert {"erp-f-nal", "erp-lk-recalculate", "erp-lk-shortages", "schedule-lk-recalculate"} <= ids
+    assert {"erp-f-nal", "erp-lk-recalculate", "erp-lk-shortages", "schedule-lk-recalculate", "schedule-lk-breakdown"} <= ids
+    breakdown = next(item for item in catalog["endpoints"] if item["id"] == "schedule-lk-breakdown")
+    assert breakdown["method"] == "GET"
+    assert breakdown["path"] == "/api/workshops/{id}/breakdown"
     schedule = next(item for item in catalog["endpoints"] if item["id"] == "schedule-lk-recalculate")
     assert schedule["available"] is True
     assert schedule["path"] == "/api/workshops/recalculate"

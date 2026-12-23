@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { extraWholeUnits, formatLkCell, LkResursError, planQuantity } from "./lk-resurs";
+import { extraWholeUnits, formatLkCell, lkBreakdown, LkResursError, planQuantity } from "./lk-resurs";
 
 describe("planQuantity", () => {
   it("за изделие взема pro_izd.pril, за детайл умножава по razpad.spril", () => {
@@ -56,6 +56,25 @@ describe("extraWholeUnits", () => {
     assert.equal(
       extraWholeUnits(10, 4, [{ id: 50388445, idgnm: null, pril: 0, nal: null }]),
       6,
+    );
+  });
+
+  it("разбивката показва план, генерирано LK, остатък и цели бройки на компонента", () => {
+    const shown = lkBreakdown(41, 35, [
+      { id: 1, idgnm: 10, pril: 1, nal: 8 },
+      { id: 2, idgnm: 11, pril: 2, nal: 12 },
+      { id: 3, idgnm: 12, pril: 0, nal: 4 },
+    ]);
+    assert.equal(shown.plan, 41);
+    assert.equal(shown.generated, 35);
+    assert.equal(shown.remainder, 6);
+    assert.deepEqual(
+      shown.components.map((component) => [component.idgnm, component.pril, component.nal, component.units, component.skipped]),
+      [
+        [10, 1, 8, 8, false],
+        [11, 2, 12, 6, false],
+        [12, 0, 4, null, true],
+      ],
     );
   });
 
