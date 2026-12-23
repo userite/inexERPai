@@ -133,25 +133,6 @@ export function App() {
           <p className="mark">inexERPai</p>
           <h1>План-график</h1>
         </div>
-        <div className="actions">
-          <button
-            className="recalc"
-            type="button"
-            aria-pressed={showBreakdown}
-            disabled={recalculating}
-            onClick={() => setShowBreakdown((open) => !open)}
-          >
-            {showBreakdown ? "Скрий сметката" : "Покажи сметката"}
-          </button>
-          <button
-            className="recalc"
-            type="button"
-            disabled={busy}
-            onClick={() => void recalculate()}
-          >
-            Преизчисли
-          </button>
-        </div>
       </header>
       <div className="frame">
         <nav aria-label="Звена">
@@ -167,6 +148,25 @@ export function App() {
               {shop.name}
             </button>
           ))}
+          <div className="actions">
+            <button
+              className="recalc"
+              type="button"
+              aria-pressed={showBreakdown}
+              disabled={recalculating}
+              onClick={() => setShowBreakdown((open) => !open)}
+            >
+              {showBreakdown ? "Скрий сметката" : "Покажи сметката"}
+            </button>
+            <button
+              className="recalc"
+              type="button"
+              disabled={busy}
+              onClick={() => void recalculate()}
+            >
+              Преизчисли
+            </button>
+          </div>
         </nav>
         <main>
           {error ? <p className="error">{error}</p> : null}

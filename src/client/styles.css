@@ -93,7 +93,14 @@ button.recalc:disabled {
 
 .actions {
   display: flex;
-  gap: 0.45rem;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.actions .recalc {
+  width: 100%;
+  text-align: center;
 }
 
 main h2 {
