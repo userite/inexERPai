@@ -100,7 +100,6 @@ export function App() {
 
   useEffect(() => {
     setMarks(emptyMarks);
-    setQuery("");
     setMenu(null);
     setDialog(null);
     setBreakdown(null);
@@ -254,7 +253,7 @@ export function App() {
         <main>
           {error ? <p className="error">{error}</p> : null}
           {current ? <h2>{current.name}</h2> : null}
-          {view && !loadingView ? (
+          {current ? (
             <label className="search">
               Търсене
               <input
