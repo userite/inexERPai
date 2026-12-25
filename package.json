@@ -1,0 +1,27 @@
+{
+  "name": "inexerpai",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "concurrently -k -n api,ui \"tsx src/server/index.ts\" \"vite\"",
+    "build": "vite build",
+    "start": "tsx src/server/index.ts",
+    "test": "tsx --test src/schedule.test.ts src/lk-resurs.test.ts src/server/env.test.ts src/client/grid.test.ts"
+  },
+  "dependencies": {
+    "mssql": "^12.7.14",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/mssql": "^12.3.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "concurrently": "^9.1.2",
+    "typescript": "^5.8.3",
+    "vite": "^6.3.5"
+  }
+}

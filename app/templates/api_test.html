@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>inexERPai — тестер на API</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">inexERPai</p>
+      <h1>Тестер на API</h1>
+      <p class="lead">Други приложения викат същите пътища. Новите endpoint-и идват от каталога, без нова страница.</p>
+    </div>
+    <nav>
+      <a href="/api-test" class="active">Тестер</a>
+      <a href="/docs">Документация</a>
+      <a href="/schedule/">План-график</a>
+      <a href="/swagger">Swagger</a>
+    </nav>
+  </header>
+
+  <section class="banner" id="erp-banner" hidden></section>
+
+  <div class="layout">
+    <aside>
+      <label class="search-label" for="search">Търсене в каталога</label>
+      <input id="search" type="search" placeholder="име, път или група" autocomplete="off">
+      <div id="catalog-list" class="catalog-list"></div>
+    </aside>
+
+    <main>
+      <section id="empty" class="panel">
+        <h2>Избери endpoint</h2>
+        <p>Списъкът се чете от <code>GET /api/catalog</code>. Недостъпните договори се показват, но не връщат измислени данни.</p>
+      </section>
+
+      <section id="detail" class="panel" hidden>
+        <p class="eyebrow" id="detail-group"></p>
+        <h2 id="detail-title"></h2>
+        <p id="detail-summary"></p>
+        <p><code id="detail-route"></code></p>
+        <p id="detail-status" class="status"></p>
+        <p id="detail-unavailable" class="warn" hidden></p>
+
+        <form id="run-form">
+          <div id="param-fields"></div>
+          <div id="body-fields"></div>
+          <div class="actions">
+            <button type="submit" id="run-btn">Изпълни</button>
+            <button type="button" id="contract-btn" class="secondary">Провери договора</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Свободна заявка</h2>
+        <p>За път, който още не е в каталога.</p>
+        <form id="custom-form" class="custom-form">
+          <select id="custom-method">
+            <option>GET</option>
+            <option>POST</option>
+          </select>
+          <input id="custom-path" type="text" placeholder="/api/..." value="/healthz">
+          <textarea id="custom-body" rows="3" placeholder='{"variant":1}'></textarea>
+          <button type="submit">Изпрати</button>
+        </form>
+      </section>
+
+      <section class="panel">
+        <h2>Резултат</h2>
+        <pre id="result">Още няма заявка.</pre>
+      </section>
+    </main>
+  </div>
+
+  <script src="/static/tester.js"></script>
+</body>
+</html>
