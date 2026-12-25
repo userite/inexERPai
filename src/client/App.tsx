@@ -1,5 +1,18 @@
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { formatDue, formatPlan, type DetailGroup, type DetailRow, type ProductRow } from "../schedule";
+import {
+  applyMark,
+  cellKey,
+  columnLabel,
+  detailRows,
+  emptyMarks,
+  filterWorkshop,
+  markSummary,
+  productRows,
+  type GridColumn,
+  type GridRow,
+  type MarkState,
+} from "./grid";
 
 type Workshop = { id: number; name: string };
 type View = { products: ProductRow[]; groups: DetailGroup[] };
@@ -18,6 +31,8 @@ type LkBreakdown = {
   components: ComponentBreakdown[];
 };
 type BreakdownView = { rows: Record<string, LkBreakdown> };
+type MenuState = { x: number; y: number; column: "lk" | "zgp"; label: string };
+type DialogState = "lk-create" | "lk-review" | "zgp-create" | "zgp-review" | null;
 
 export function App() {
   const [workshops, setWorkshops] = useState<Workshop[]>([]);
@@ -27,7 +42,10 @@ export function App() {
   const [loadingList, setLoadingList] = useState(true);
   const [loadingView, setLoadingView] = useState(false);
   const [reloadToken, setReloadToken] = useState(0);
-  const [selectedRow, setSelectedRow] = useState<string | null>(null);
+  const [marks, setMarks] = useState<MarkState>(emptyMarks);
+  const [query, setQuery] = useState("");
+  const [menu, setMenu] = useState<MenuState | null>(null);
+  const [dialog, setDialog] = useState<DialogState>(null);
   const [recalculating, setRecalculating] = useState(false);
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [breakdown, setBreakdown] = useState<BreakdownView | null>(null);
@@ -81,7 +99,10 @@ export function App() {
   }, [selected, reloadToken]);
 
   useEffect(() => {
-    setSelectedRow(null);
+    setMarks(emptyMarks);
+    setQuery("");
+    setMenu(null);
+    setDialog(null);
     setBreakdown(null);
   }, [selected, reloadToken]);
 
@@ -110,8 +131,34 @@ export function App() {
     };
   }, [showBreakdown, selected, reloadToken]);
 
+  useEffect(() => {
+    function close(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setMenu(null);
+      setDialog(null);
+    }
+    window.addEventListener("keydown", close);
+    window.addEventListener("click", closeMenu);
+    return () => {
+      window.removeEventListener("keydown", close);
+      window.removeEventListener("click", closeMenu);
+    };
+  }, []);
+
+  function closeMenu() {
+    setMenu(null);
+  }
+
   const current = workshops.find((shop) => shop.id === selected);
   const busy = loadingList || loadingView || recalculating || loadingBreakdown;
+  const shown = useMemo(() => (view ? filterWorkshop(view, query) : null), [view, query]);
+  const gridRows = useMemo(() => {
+    if (!shown) return [];
+    return [
+      ...productRows(shown.products),
+      ...shown.groups.flatMap((group, index) => detailRows(group, index)),
+    ];
+  }, [shown]);
 
   async function recalculate() {
     setRecalculating(true);
@@ -123,6 +170,42 @@ export function App() {
       setError(message(reason));
     } finally {
       setRecalculating(false);
+    }
+  }
+
+  function markCell(event: MouseEvent, rowKey: string, column: GridColumn) {
+    const key = cellKey(rowKey, column);
+    const plain = !event.ctrlKey && !event.metaKey && !event.shiftKey;
+    if (plain && marks.kind === "cell" && marks.keys.length === 1 && marks.keys[0] === key) {
+      setMarks(applyMark(emptyMarks, gridRows, { kind: "row", key: rowKey }, { ctrl: false, shift: false }));
+      return;
+    }
+    const rowGesture = marks.kind === "row" && (event.ctrlKey || event.metaKey || event.shiftKey);
+    setMarks(
+      applyMark(
+        marks,
+        gridRows,
+        { kind: rowGesture ? "row" : "cell", key: rowGesture ? rowKey : key },
+        { ctrl: event.ctrlKey || event.metaKey, shift: event.shiftKey },
+      ),
+    );
+  }
+
+  function openMenu(event: MouseEvent, rowKey: string, column: GridColumn, label: string) {
+    event.preventDefault();
+    const key = cellKey(rowKey, column);
+    setMarks({ kind: "cell", keys: [key], anchor: key });
+    if (column === "lk" || column === "zgp") {
+      const width = 196;
+      const height = 108;
+      setMenu({
+        x: Math.max(8, Math.min(event.clientX, window.innerWidth - width - 8)),
+        y: Math.max(8, Math.min(event.clientY, window.innerHeight - height - 8)),
+        column,
+        label: `${label} · ${columnLabel(column)}`,
+      });
+    } else {
+      setMenu(null);
     }
   }
 
@@ -171,17 +254,103 @@ export function App() {
         <main>
           {error ? <p className="error">{error}</p> : null}
           {current ? <h2>{current.name}</h2> : null}
-          {loadingView ? <p className="muted">Зареждане…</p> : null}
           {view && !loadingView ? (
+            <label className="search">
+              Търсене
+              <input
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setMarks(emptyMarks);
+                  setMenu(null);
+                }}
+                placeholder="Една стойност във всички колони"
+              />
+            </label>
+          ) : null}
+          {marks.keys.length > 0 ? <p className="muted mark-status">{markSummary(marks, gridRows)}</p> : null}
+          {loadingView ? <p className="muted">Зареждане…</p> : null}
+          {shown && !loadingView ? (
             <Schedule
-              view={view}
-              selectedRow={selectedRow}
-              onSelectRow={setSelectedRow}
+              view={shown}
+              query={query}
+              marks={marks}
               breakdown={showBreakdown ? breakdown : null}
               loadingBreakdown={showBreakdown && loadingBreakdown}
+              onMarkCell={markCell}
+              onCellMenu={openMenu}
             />
           ) : null}
         </main>
+      </div>
+      {menu ? (
+        <div
+          className="menu"
+          role="menu"
+          style={{ left: menu.x, top: menu.y }}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <p>{menu.label}</p>
+          {menu.column === "lk" ? (
+            <>
+              <button type="button" role="menuitem" onClick={() => { setDialog("lk-create"); setMenu(null); }}>
+                Създай нова LK
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setDialog("lk-review"); setMenu(null); }}>
+                Преглед на LK
+              </button>
+            </>
+          ) : (
+            <>
+              <button type="button" role="menuitem" onClick={() => { setDialog("zgp-create"); setMenu(null); }}>
+                Нов отчет
+              </button>
+              <button type="button" role="menuitem" onClick={() => { setDialog("zgp-review"); setMenu(null); }}>
+                Преглед на отчети
+              </button>
+            </>
+          )}
+        </div>
+      ) : null}
+      {dialog ? <ScheduleDialog dialog={dialog} onClose={() => setDialog(null)} /> : null}
+    </div>
+  );
+}
+
+function ScheduleDialog({ dialog, onClose }: { dialog: Exclude<DialogState, null>; onClose: () => void }) {
+  const create = dialog === "lk-create" || dialog === "zgp-create";
+  const title =
+    dialog === "lk-create" ? "Нова LK" :
+    dialog === "lk-review" ? "Преглед на LK" :
+    dialog === "zgp-create" ? "Нов отчет ZGP" :
+    "Преглед на отчети ZGP";
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div
+        className="modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="schedule-dialog-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <h2 id="schedule-dialog-title">{title}</h2>
+        {create ? (
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              onClose();
+            }}
+          >
+            <p>Параметрите ще бъдат зададени по-късно.</p>
+            <p>Нищо не се записва в базата.</p>
+            <button className="recalc" type="submit">Затвори</button>
+          </form>
+        ) : (
+          <>
+            <p>Данните ще бъдат зададени по-късно.</p>
+            <button className="recalc" type="button" onClick={onClose}>Затвори</button>
+          </>
+        )}
       </div>
     </div>
   );
@@ -189,19 +358,23 @@ export function App() {
 
 function Schedule({
   view,
-  selectedRow,
-  onSelectRow,
+  query,
+  marks,
   breakdown,
   loadingBreakdown,
+  onMarkCell,
+  onCellMenu,
 }: {
   view: View;
-  selectedRow: string | null;
-  onSelectRow: (key: string) => void;
+  query: string;
+  marks: MarkState;
   breakdown: BreakdownView | null;
   loadingBreakdown: boolean;
+  onMarkCell: (event: MouseEvent, rowKey: string, column: GridColumn) => void;
+  onCellMenu: (event: MouseEvent, rowKey: string, column: GridColumn, label: string) => void;
 }) {
   if (view.products.length === 0 && view.groups.length === 0) {
-    return <p className="muted">Няма редове за това звено.</p>;
+    return <p className="muted">{query.trim() ? "Няма редове за това търсене." : "Няма редове за това звено."}</p>;
   }
   return (
     <>
@@ -224,20 +397,34 @@ function Schedule({
             <tbody>
               {view.products.map((row) => {
                 const key = `p-${row.izdId}`;
+                const label = `поръчка ${row.orderNo}`;
                 return (
                   <Fragment key={row.izdId}>
-                    <tr
-                      className={selectedRow === key ? "selected" : undefined}
-                      onClick={() => onSelectRow(key)}
-                    >
-                      <td>{row.orderNo}</td>
-                      <td>{row.client}</td>
-                      <td>{row.name}</td>
-                      <td className="num">{row.plan}</td>
-                      <td className="due">{formatDue(row.due)}</td>
-                      <td className="num">{row.lk}</td>
-                      <td className="num">{row.zgp}</td>
-                      <td className="num">{row.nal}</td>
+                    <tr className={rowClass(marks, key)}>
+                      <GridCell rowKey={key} column="order" label={label} marks={marks} onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                        {row.orderNo}
+                      </GridCell>
+                      <GridCell rowKey={key} column="client" label={label} marks={marks} onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                        {row.client}
+                      </GridCell>
+                      <GridCell rowKey={key} column="product" label={label} marks={marks} onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                        {row.name}
+                      </GridCell>
+                      <GridCell rowKey={key} column="plan" label={label} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                        {row.plan}
+                      </GridCell>
+                      <GridCell rowKey={key} column="due" label={label} marks={marks} className="due" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                        {formatDue(row.due)}
+                      </GridCell>
+                      <GridCell rowKey={key} column="lk" label={label} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                        {row.lk}
+                      </GridCell>
+                      <GridCell rowKey={key} column="zgp" label={label} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                        {row.zgp}
+                      </GridCell>
+                      <GridCell rowKey={key} column="nal" label={label} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                        {row.nal}
+                      </GridCell>
                     </tr>
                     {breakdown || loadingBreakdown ? (
                       <BreakdownRow
@@ -253,7 +440,7 @@ function Schedule({
           </table>
         </section>
       ) : null}
-      {view.groups.map((group) => (
+      {view.groups.map((group, index) => (
         <section key={group.name || "none"}>
           {group.name ? <h3>{group.name}</h3> : null}
           <table className="details">
@@ -280,20 +467,18 @@ function Schedule({
               </tr>
             </thead>
             <tbody>
-              {group.rows.map((row) => {
-                const key = `d-${row.idgnm}`;
-                return (
-                  <DetailRows
-                    key={row.idgnm}
-                    row={row}
-                    selectedRow={selectedRow}
-                    onSelectRow={onSelectRow}
-                    rowKey={key}
-                    breakdown={breakdown}
-                    loadingBreakdown={loadingBreakdown}
-                  />
-                );
-              })}
+              {group.rows.map((row) => (
+                <DetailRows
+                  key={row.idgnm}
+                  row={row}
+                  marks={marks}
+                  rowKey={`d-${row.idgnm}`}
+                  breakdown={breakdown}
+                  loadingBreakdown={loadingBreakdown}
+                  onMarkCell={onMarkCell}
+                  onCellMenu={onCellMenu}
+                />
+              ))}
             </tbody>
           </table>
         </section>
@@ -305,50 +490,80 @@ function Schedule({
 function DetailRows({
   row,
   rowKey,
-  selectedRow,
-  onSelectRow,
+  marks,
   breakdown,
   loadingBreakdown,
+  onMarkCell,
+  onCellMenu,
 }: {
   row: DetailRow;
   rowKey: string;
-  selectedRow: string | null;
-  onSelectRow: (key: string) => void;
+  marks: MarkState;
   breakdown: BreakdownView | null;
   loadingBreakdown: boolean;
+  onMarkCell: (event: MouseEvent, rowKey: string, column: GridColumn) => void;
+  onCellMenu: (event: MouseEvent, rowKey: string, column: GridColumn, label: string) => void;
 }) {
   return (
     <>
-      <tr
-        className={selectedRow === rowKey ? "selected" : "sum"}
-        onClick={() => onSelectRow(rowKey)}
-      >
-        <td colSpan={3}>{row.name}</td>
-        <td className="due">{formatDue(row.due)}</td>
-        <td className="num">{row.plan}</td>
-        <td className="num">{row.lk}</td>
-        <td className="num">{row.zgp}</td>
-        <td className="num">{row.nal}</td>
+      <tr className={`${rowClass(marks, rowKey)} sum`.trim()}>
+        <GridCell
+          rowKey={rowKey}
+          column="detail"
+          label={row.name}
+          marks={marks}
+          colSpan={3}
+          onMarkCell={onMarkCell}
+          onCellMenu={onCellMenu}
+        >
+          {row.name}
+        </GridCell>
+        <GridCell rowKey={rowKey} column="due" label={row.name} marks={marks} className="due" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+          {formatDue(row.due)}
+        </GridCell>
+        <GridCell rowKey={rowKey} column="plan" label={row.name} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+          {row.plan}
+        </GridCell>
+        <GridCell rowKey={rowKey} column="lk" label={row.name} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+          {row.lk}
+        </GridCell>
+        <GridCell rowKey={rowKey} column="zgp" label={row.name} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+          {row.zgp}
+        </GridCell>
+        <GridCell rowKey={rowKey} column="nal" label={row.name} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+          {row.nal}
+        </GridCell>
       </tr>
       {row.sources.map((source) => {
         const key = `s-${source.razpadId}`;
+        const label = `поръчка ${source.orderNo}`;
         return (
           <Fragment key={source.razpadId}>
-            <tr
-              className={selectedRow === key ? "selected source" : "source"}
-              onClick={(event) => {
-                event.stopPropagation();
-                onSelectRow(key);
-              }}
-            >
-              <td>{source.orderNo}</td>
-              <td>{source.client}</td>
-              <td>{source.product}</td>
-              <td className="due">{formatDue(source.due)}</td>
-              <td className="num">{source.plan}</td>
-              <td className="num">{source.lk}</td>
-              <td className="num">{source.zgp}</td>
-              <td className="num">{source.nal}</td>
+            <tr className={`${rowClass(marks, key)} source`.trim()}>
+              <GridCell rowKey={key} column="detail" label={label} marks={marks} onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                {source.orderNo}
+              </GridCell>
+              <GridCell rowKey={key} column="client" label={label} marks={marks} onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                {source.client}
+              </GridCell>
+              <GridCell rowKey={key} column="product" label={label} marks={marks} onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                {source.product}
+              </GridCell>
+              <GridCell rowKey={key} column="due" label={label} marks={marks} className="due" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                {formatDue(source.due)}
+              </GridCell>
+              <GridCell rowKey={key} column="plan" label={label} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                {source.plan}
+              </GridCell>
+              <GridCell rowKey={key} column="lk" label={label} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                {source.lk}
+              </GridCell>
+              <GridCell rowKey={key} column="zgp" label={label} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                {source.zgp}
+              </GridCell>
+              <GridCell rowKey={key} column="nal" label={label} marks={marks} className="num" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                {source.nal}
+              </GridCell>
             </tr>
             {breakdown || loadingBreakdown ? (
               <BreakdownRow
@@ -364,6 +579,46 @@ function DetailRows({
   );
 }
 
+function GridCell({
+  rowKey,
+  column,
+  label,
+  marks,
+  className,
+  colSpan,
+  onMarkCell,
+  onCellMenu,
+  children,
+}: {
+  rowKey: string;
+  column: GridColumn;
+  label: string;
+  marks: MarkState;
+  className?: string;
+  colSpan?: number;
+  onMarkCell: (event: MouseEvent, rowKey: string, column: GridColumn) => void;
+  onCellMenu: (event: MouseEvent, rowKey: string, column: GridColumn, label: string) => void;
+  children: string;
+}) {
+  const marked = marks.kind === "cell" && marks.keys.includes(cellKey(rowKey, column));
+  return (
+    <td
+      className={[className, marked ? "marked" : ""].filter(Boolean).join(" ") || undefined}
+      colSpan={colSpan}
+      data-row={rowKey}
+      data-col={column}
+      onClick={(event) => onMarkCell(event, rowKey, column)}
+      onContextMenu={(event) => onCellMenu(event, rowKey, column, label)}
+    >
+      {children}
+    </td>
+  );
+}
+
+function rowClass(marks: MarkState, key: string): string | undefined {
+  return marks.kind === "row" && marks.keys.includes(key) ? "selected" : undefined;
+}
+
 function BreakdownRow({
   columns,
   breakdown,
@@ -374,7 +629,7 @@ function BreakdownRow({
   loading: boolean;
 }) {
   return (
-    <tr className="breakdown">
+    <tr className="breakdown" onContextMenu={(event) => event.preventDefault()}>
       <td className="breakdown" colSpan={columns}>
         {loading && !breakdown ? <p>Зареждане на сметката…</p> : null}
         {breakdown ? <BreakdownBody breakdown={breakdown} /> : null}

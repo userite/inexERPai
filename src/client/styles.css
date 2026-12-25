@@ -108,6 +108,29 @@ main h2 {
   font-size: 1.35rem;
 }
 
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0 0 0.7rem;
+  color: #756454;
+  font-size: 0.86rem;
+}
+
+.search input {
+  flex: 1;
+  max-width: 22rem;
+  padding: 0.28rem 0.5rem;
+  border: 1px solid #e6d3b8;
+  border-radius: 8px;
+  background: #fff8ee;
+  color: #1c1915;
+}
+
+.mark-status {
+  margin: 0 0 0.55rem;
+}
+
 section { margin-bottom: 1.5rem; }
 
 h3 {
@@ -165,15 +188,68 @@ th, td {
   text-align: left;
   vertical-align: middle;
   border-bottom: 1px solid #efe0cc;
+  user-select: none;
 }
 
 tbody tr {
   cursor: pointer;
 }
 
-tbody tr.selected td {
+tbody tr.selected td,
+tbody td.marked {
   background: #5c3317;
   color: #f8efe3;
+}
+
+.menu {
+  position: fixed;
+  z-index: 4;
+  min-width: 12rem;
+  padding: 0.35rem;
+  background: #fff8ee;
+  border: 1px solid #e6d3b8;
+  border-radius: 8px;
+}
+
+.menu p {
+  margin: 0.15rem 0.45rem 0.3rem;
+  color: #756454;
+  font-size: 0.78rem;
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: rgb(74 52 36 / 0.28);
+}
+
+.modal {
+  width: min(28rem, calc(100vw - 2rem));
+  padding: 1rem 1.1rem 1.1rem;
+  background: #fff8ee;
+  border: 1px solid #e6d3b8;
+  border-radius: 12px;
+}
+
+.modal h2 {
+  margin: 0 0 0.6rem;
+  font-size: 1.15rem;
+}
+
+.modal p {
+  margin: 0 0 0.55rem;
+}
+
+.modal .recalc {
+  margin-top: 0.35rem;
 }
 
 tbody tr.sum td {
