@@ -58,6 +58,7 @@ export function App() {
   const lkRow = useRef("");
   const restore = useRef<RestoreState | null>(null);
   const [createdLk, setCreatedLk] = useState<LkCreated | null>(null);
+  const [toastTop, setToastTop] = useState(false);
   const [operator, setOperator] = useState<Operator | null>(null);
 
   useEffect(() => {
@@ -316,11 +317,14 @@ export function App() {
         <main>
           {error ? <p className="error">{error}</p> : null}
           {createdLk ? (
-            <p className="lk-success" role="status">
-              Създадена е LK {createdLk.nod} за razpad.id {createdLk.razpadId}.
-              {createdLk.resurs != null ? ` Ново +LK: ${formatPlan(createdLk.resurs)}.` : ""}
-              {createdLk.resursError ? ` +LK не е преизчислено: ${createdLk.resursError} Натиснете Преизчисли.` : ""}
-            </p>
+            <div className={toastTop ? "lk-success top" : "lk-success"} role="status">
+              <span>
+                Създадена е LK {createdLk.nod} за razpad.id {createdLk.razpadId}.
+                {createdLk.resurs != null ? ` Ново +LK: ${formatPlan(createdLk.resurs)}.` : ""}
+                {createdLk.resursError ? ` +LK не е преизчислено: ${createdLk.resursError} Натиснете Преизчисли.` : ""}
+              </span>
+              <button type="button" aria-label="Затвори съобщението" onClick={() => setCreatedLk(null)}>×</button>
+            </div>
           ) : null}
           {current ? <h2>{current.name}</h2> : null}
           {current ? (
@@ -411,6 +415,7 @@ export function App() {
               top: cell ? cell.getBoundingClientRect().top : null,
             };
             restore.current = saved;
+            setToastTop(saved.top != null && saved.top > window.innerHeight / 2);
             setLoadingView(true);
             setLkTarget(null);
             setCreatedLk(created);
