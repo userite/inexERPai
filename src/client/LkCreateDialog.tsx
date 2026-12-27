@@ -162,7 +162,7 @@ export function LkCreateDialog({
         {!defaults && !error ? <p className="muted">Зареждане…</p> : null}
         {defaults?.stockWarning ? (
           <p className="lk-warning" role="alert">
-            Внимание! Липсва наличност - {maxText}. Можете да продължите.
+            {defaults.maxKol == null ? "Внимание! +LK за този ред не може да се изчисли." : "Внимание! В момента не е възможно LK (+LK = " + maxText + ")."}
           </p>
         ) : null}
         {defaults?.noLinesWarning ? (

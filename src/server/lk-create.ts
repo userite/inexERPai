@@ -15,7 +15,7 @@ import {
 } from "../lk-create";
 import { orderLabel } from "../schedule";
 import { closeWriter, connection, sqlPassword, writerConnection } from "./db";
-import type { ComponentStock } from "../lk-resurs";
+import { LkResursError, type ComponentStock } from "../lk-resurs";
 import { optionalEnv, publicError } from "./env";
 import { ROW_COMPONENTS_SQL, ROW_RESURS_SQL, ROW_RESURS_UPDATE_SQL, rowResurs, type ScheduleRow } from "./recalc";
 
@@ -47,12 +47,6 @@ export const ROW_SQL = `
   JOIN lis sta ON sta.id = p.idstatus AND sta.vko = 'work_sta' AND sta.ime = 'start'
   JOIN lis zve ON zve.id = r.idzve AND zve.vko = 'work_zveno'
   WHERE r.id = @idrazpad AND r.f_bottom IS NULL
-`;
-
-export const MAX_KOL_SQL = `
-  SELECT nal = MIN(dbo.f_nal(idgnm))
-  FROM razpad
-  WHERE vid != 'M' AND f_bottom IS NULL AND @idrazpad IN (id, idfat)
 `;
 
 export const CHILDREN_SQL = `
@@ -191,7 +185,15 @@ async function warehouseChoices(session: Session, row: Row) {
 
 export async function loadLkDefaults(store: LkStore, razpadId: number, operatorDefault: number | null): Promise<LkDefaults> {
   const row = await loadRow(store.read, razpadId);
-  const maxKol = finite((await store.read.query(MAX_KOL_SQL, { idrazpad: razpadId })).recordset[0]?.nal);
+  const kol = defaultKol(row.resurs);
+  let maxKol = kol;
+  if (maxKol == null) {
+    try {
+      maxKol = await computeRowResurs(store, razpadId);
+    } catch (error) {
+      if (!(error instanceof LkResursError)) throw error;
+    }
+  }
   const eligibleChildren = finite((await store.read.query(CHILDREN_SQL, { idrazpad: razpadId })).recordset[0]?.children) ?? 0;
   const choices = await warehouseChoices(store.read, row);
   const operators: Operator[] = (await store.read.query(OPERATORS_SQL)).recordset.map((item) => ({
@@ -202,7 +204,7 @@ export async function loadLkDefaults(store: LkStore, razpadId: number, operatorD
     razpadId,
     idgnm: finite(row.idgnm),
     orderNo: orderLabel(row.nod, row.nop),
-    kol: defaultKol(row.resurs),
+    kol,
     maxKol,
     stockWarning: stockWarning(maxKol),
     eligibleChildren,
@@ -299,11 +301,15 @@ export async function writeLk(store: LkStore, input: LkCreateInput): Promise<LkC
   return { ok: true, id: created.id, nod: created.nod, razpadId: input.razpadId };
 }
 
-export async function recalcRowResurs(store: LkStore, razpadId: number): Promise<number> {
+async function computeRowResurs(store: LkStore, razpadId: number): Promise<number> {
   const row = (await store.read.query(ROW_RESURS_SQL, { id: razpadId })).recordset[0];
   if (!row) throw new LkCreateError(`Няма стартиран ред razpad ${razpadId}.`, 404);
   const components = (await store.read.query(ROW_COMPONENTS_SQL, { id: razpadId })).recordset;
-  const resurs = rowResurs(row as unknown as ScheduleRow, components as unknown as ComponentStock[]);
+  return rowResurs(row as unknown as ScheduleRow, components as unknown as ComponentStock[]);
+}
+
+export async function recalcRowResurs(store: LkStore, razpadId: number): Promise<number> {
+  const resurs = await computeRowResurs(store, razpadId);
   const tx = await store.begin();
   try {
     await tx.query(ROW_RESURS_UPDATE_SQL, { id: razpadId, resurs });

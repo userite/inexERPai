@@ -10,7 +10,6 @@ import {
   LAST_ID_SQL,
   LOCK_SQL,
   MATERIAL_DEFAULT_SQL,
-  MAX_KOL_SQL,
   OPERATOR_SQL,
   OPERATORS_SQL,
   ROW_SQL,
@@ -32,7 +31,8 @@ function fakeStore(overrides: Map<string, Row[] | Error> = new Map(), serverAbor
   const calls = new Map<string, Record<string, number | null>>();
   const data = new Map<string, Row[] | Error>([
     [ROW_SQL, [{ id: 501, idgnm: 88, resurs: 12, nod: "1200", nop: 1, cehId: 20 }]],
-    [MAX_KOL_SQL, [{ nal: 0 }]],
+    [ROW_RESURS_SQL, [{ id: 501, vid: "D", pril: 44, spril: 1, lk: 12 }]],
+    [ROW_COMPONENTS_SQL, [{ id: 502, idgnm: 5009605, pril: 1, nal: 332 }]],
     [CHILDREN_SQL, [{ children: 3 }]],
     [WAREHOUSES_SQL, [{ id: 9, kod: "09", ime: "Материали" }, { id: 20, kod: "20", ime: "Цех" }]],
     [MATERIAL_DEFAULT_SQL, [{ id: 9, kod: "09", ime: "Материали" }]],
@@ -123,8 +123,8 @@ describe("LK server", () => {
     const { store, log } = fakeStore();
     const defaults = await loadLkDefaults(store, 501, 7);
     assert.equal(defaults.kol, 12);
-    assert.equal(defaults.maxKol, 0);
-    assert.equal(defaults.stockWarning, true);
+    assert.equal(defaults.maxKol, 12);
+    assert.equal(defaults.stockWarning, false);
     assert.equal(defaults.warehouseMatId, 9);
     assert.equal(defaults.warehouseCehId, 20);
     assert.equal(defaults.operatorId, 7);
@@ -135,15 +135,28 @@ describe("LK server", () => {
   });
 
   it("взима количеството от razpad.resurs и предупреждава за LK без редове", async () => {
-    const { store } = fakeStore(new Map<string, Row[] | Error>([
+    const { store, log } = fakeStore(new Map<string, Row[] | Error>([
       [ROW_SQL, [{ id: 501, idgnm: 88, resurs: null, nod: "1200", nop: 1, cehId: 20 }]],
       [CHILDREN_SQL, [{ children: 0 }]],
     ]));
     const defaults = await loadLkDefaults(store, 501, null);
     assert.equal(defaults.kol, null);
+    assert.equal(defaults.maxKol, 32);
+    assert.equal(defaults.stockWarning, false);
+    assert.ok(log.every((entry) => entry.startsWith("read:")));
+    assert.doesNotMatch(ROW_COMPONENTS_SQL, /f_bottom|vid/);
+    assert.match(ROW_COMPONENTS_SQL, /WHERE c\.idfat = @id/);
     assert.match(ROW_SQL, /r\.resurs/);
     const zero = fakeStore(new Map([[ROW_SQL, [{ id: 501, idgnm: 88, resurs: 0, nod: "1200", nop: 1, cehId: 20 }]]]));
-    assert.equal((await loadLkDefaults(zero.store, 501, null)).kol, 0);
+    const zeroDefaults = await loadLkDefaults(zero.store, 501, null);
+    assert.equal(zeroDefaults.kol, 0);
+    assert.equal(zeroDefaults.maxKol, 0);
+    assert.equal(zeroDefaults.stockWarning, true);
+    const broken = fakeStore(new Map<string, Row[] | Error>([
+      [ROW_SQL, [{ id: 501, idgnm: 88, resurs: null, nod: "1200", nop: 1, cehId: 20 }]],
+      [ROW_COMPONENTS_SQL, [{ id: 502, idgnm: 1, pril: 1, nal: null }]],
+    ]));
+    assert.equal((await loadLkDefaults(broken.store, 501, null)).maxKol, null);
     assert.equal(defaults.eligibleChildren, 0);
     assert.equal(defaults.noLinesWarning, true);
     assert.equal((await loadLkDefaults(fakeStore().store, 501, null)).noLinesWarning, false);

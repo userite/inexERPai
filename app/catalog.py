@@ -128,7 +128,7 @@ ENDPOINTS: list[dict[str, Any]] = [
         "contract": {
             "writes": None,
             "kol": "razpad.resurs на реда (+LK); null, ако още не е изчислено с Преизчисли",
-            "maxKol": "min(dbo.f_nal(idgnm)) от razpad, където vid != 'M', f_bottom is null и razpad.id е в (id, idfat)",
+            "maxKol": "+LK на реда: записаното razpad.resurs или, ако е празно, същата сметка по преките деца razpad.idfat, включително с f_bottom",
             "warehouseMatId": "skl с vko = 'skl' и kod = '09'",
             "warehouseCehId": "lis.idskl на razpad.idzve",
             "warehouses": "skl.id, kod, ime при vko = 'skl', isnull(out,'') <> char(164) и sort <> 99",
@@ -136,7 +136,7 @@ ENDPOINTS: list[dict[str, Any]] = [
             "operatorId": "INEX_LK_OPERATOR_ID, ако е зададен и е в списъка, иначе null",
             "rules": [
                 "само четене",
-                "stockWarning е true при maxKol <= 0 или липсваща стойност",
+                "stockWarning е true, когато +LK е 0 или не може да се изчисли",
                 "noLinesWarning е true, когато няма подходящи деца за dvi",
                 "от dom се четат само id и ime",
             ],
