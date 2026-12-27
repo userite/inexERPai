@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createdFromRecordsets, defaultKol, envOperatorId, parseLkCreate, stockWarning } from "../lk-create";
+import { createdFromRecordsets, defaultKol, envOperatorId, initialOperator, parseLkCreate, stockWarning } from "../lk-create";
 import {
   CHECK_CREATED_SQL,
+  CHILDREN_SQL,
   CREATE_SQL,
   LkCreateGate,
   loadLkDefaults,
-  LOCK_NOD_SQL,
+  LAST_ID_SQL,
   LOCK_SQL,
   MATERIAL_DEFAULT_SQL,
   MAX_KOL_SQL,
@@ -24,19 +25,20 @@ import {
 
 const body = { razpadId: 501, kol: 12, warehouseMatId: 9, warehouseCehId: 20, operatorId: 7, confirm: true };
 
-function fakeStore(overrides: Map<string, Row[] | Error> = new Map()) {
+function fakeStore(overrides: Map<string, Row[] | Error> = new Map(), serverAborted = false) {
   const log: string[] = [];
   const calls = new Map<string, Record<string, number | null>>();
   const data = new Map<string, Row[] | Error>([
-    [ROW_SQL, [{ id: 501, idgnm: 88, pril: 2, productPril: 6, nod: "1200", nop: 1, cehId: 20 }]],
+    [ROW_SQL, [{ id: 501, idgnm: 88, vid: "D", pril: 2, productPril: 6, nod: "1200", nop: 1, cehId: 20 }]],
     [MAX_KOL_SQL, [{ nal: 0 }]],
+    [CHILDREN_SQL, [{ children: 3 }]],
     [WAREHOUSES_SQL, [{ id: 9, kod: "09", ime: "Материали" }, { id: 20, kod: "20", ime: "Цех" }]],
     [MATERIAL_DEFAULT_SQL, [{ id: 9, kod: "09", ime: "Материали" }]],
     [WAREHOUSE_BY_ID_SQL, [{ id: 20, kod: "20", ime: "Цех" }]],
     [OPERATORS_SQL, [{ id: 7, ime: "Оператор", par: "secret" }]],
     [OPERATOR_SQL, [{ id: 7 }]],
     [LOCK_SQL, [{ lockResult: 0 }]],
-    [LOCK_NOD_SQL, [{ nod: 40, lastId: 900 }]],
+    [LAST_ID_SQL, [{ lastId: 900 }]],
     [CREATE_SQL, [{ id: 901, nod: 41 }]],
     [CHECK_CREATED_SQL, [{ id: 901 }]],
     [TXT_SQL, []],
@@ -61,7 +63,11 @@ function fakeStore(overrides: Map<string, Row[] | Error> = new Map()) {
       return {
         ...session("tx"),
         commit: async () => void log.push("commit"),
-        rollback: async () => void log.push("rollback"),
+        rollback: async () => {
+          log.push("rollback");
+          if (serverAborted) throw Object.assign(new Error("Transaction has been aborted."), { code: "EABORT" });
+        },
+        resetAfterAbort: async () => void log.push("reset-after-abort"),
       };
     },
   };
@@ -72,10 +78,22 @@ describe("LK input", () => {
   it("смята количеството по подразбиране и предупреждението", () => {
     assert.equal(defaultKol(6, 2), 12);
     assert.equal(defaultKol(null, 2), null);
+    assert.equal(defaultKol(30, null, "I"), 30);
+    assert.equal(defaultKol(30, 2, "I"), 60);
+    assert.equal(defaultKol(30, null, "D"), null);
+    assert.equal(defaultKol(null, null, "I"), null);
     assert.equal(stockWarning(0), true);
     assert.equal(stockWarning(-3), true);
     assert.equal(stockWarning(null), true);
     assert.equal(stockWarning(5), false);
+  });
+
+  it("предпочита запомнения оператор и после подразбирането", () => {
+    const operators = [{ id: 7, ime: "А" }, { id: 8, ime: "Б" }];
+    assert.equal(initialOperator("8", operators, 7), 8);
+    assert.equal(initialOperator("99", operators, 7), 7);
+    assert.equal(initialOperator(null, operators, 7), 7);
+    assert.equal(initialOperator(null, operators, null), null);
   });
 
   it("иска потвърждение, цяло количество, складове и оператор", () => {
@@ -114,6 +132,23 @@ describe("LK server", () => {
     assert.equal((await loadLkDefaults(store, 501, 99)).operatorId, null);
   });
 
+  it("дава плана на изделие без pril и предупреждава за LK без редове", async () => {
+    const { store } = fakeStore(new Map<string, Row[] | Error>([
+      [ROW_SQL, [{ id: 501, idgnm: 88, vid: "I", pril: null, productPril: 30, nod: "1200", nop: 1, cehId: 20 }]],
+      [CHILDREN_SQL, [{ children: 0 }]],
+    ]));
+    const defaults = await loadLkDefaults(store, 501, null);
+    assert.equal(defaults.kol, 30);
+    assert.equal(defaults.eligibleChildren, 0);
+    assert.equal(defaults.noLinesWarning, true);
+    assert.equal((await loadLkDefaults(fakeStore().store, 501, null)).noLinesWarning, false);
+    assert.match(CHILDREN_SQL, /r\.f_virtual IS NULL/);
+    assert.match(CHILDREN_SQL, /r\.vid <> 'I'/);
+    assert.match(CHILDREN_SQL, /r\.idvip <> .*work_vip.*'SE'/);
+    assert.match(CHILDREN_SQL, /'1\.2\.6'/);
+    assert.match(CHILDREN_SQL, /'3\.2'/);
+  });
+
   it("чете само id и ime на активни оператори с guard", () => {
     assert.match(OPERATORS_SQL, /SELECT dom\.id, dom\.ime\s+FROM dom/);
     assert.match(OPERATORS_SQL, /ISNULL\(dom\.\[out\], ''\) <> CHAR\(164\)/);
@@ -128,7 +163,7 @@ describe("LK server", () => {
     assert.deepEqual(log.slice(log.indexOf("begin")), [
       "begin",
       `tx:${LOCK_SQL}`,
-      `tx:${LOCK_NOD_SQL}`,
+      `tx:${LAST_ID_SQL}`,
       "tx:SET CONTEXT_INFO 0x0",
       `tx:${CREATE_SQL}`,
       `tx:${CHECK_CREATED_SQL}`,
@@ -162,6 +197,28 @@ describe("LK server", () => {
       assert.deepEqual(log.slice(-2), ["tx:SET CONTEXT_INFO 0x0", "rollback"]);
       assert.ok(!log.includes("commit"));
       assert.ok(!log.some((entry) => /order by id desc/i.test(entry)));
+    }
+  });
+
+  it("не държи заключване върху редовете на opc", () => {
+    assert.doesNotMatch(LAST_ID_SQL, /LOCK|WITH/i);
+    assert.match(LOCK_SQL, /sp_getapplock/);
+  });
+
+  it("съобщава приключен период и нулира контекста след грешка 3609", async () => {
+    for (const statement of [CREATE_SQL, TXT_SQL]) {
+      const error = Object.assign(new Error("The transaction ended in the trigger."), {
+        number: 3609,
+        precedingErrors: [{ number: 50000, message: "Приключен период" }],
+      });
+      const { store, log } = fakeStore(new Map([[statement, error]]), true);
+      await assert.rejects(writeLk(store, parseLkCreate(body, null)), (reason: Error & { status?: number }) => {
+        assert.equal(reason.status, 409);
+        assert.equal(reason.message, "Периодът е приключен. LK не е създадена. Приключен период");
+        return true;
+      });
+      assert.deepEqual(log.slice(-2), ["rollback", "reset-after-abort"]);
+      assert.ok(!log.includes("commit"));
     }
   });
 

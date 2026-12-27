@@ -14,7 +14,7 @@ import {
   type Warehouse,
 } from "../lk-create";
 import { orderLabel } from "../schedule";
-import { connection } from "./db";
+import { closeWriter, connection, writerConnection } from "./db";
 import { optionalEnv } from "./env";
 
 export type Row = Record<string, unknown>;
@@ -28,6 +28,8 @@ export type Session = {
 export type Tx = Session & {
   commit(): Promise<void>;
   rollback(): Promise<void>;
+  /** Нулира context_info на същата сесия, след като сървърът е прекратил транзакцията. */
+  resetAfterAbort(): Promise<void>;
 };
 
 export type LkStore = {
@@ -36,7 +38,7 @@ export type LkStore = {
 };
 
 export const ROW_SQL = `
-  SELECT r.id, r.idgnm, r.pril, i.pril AS productPril, p.nod, i.nop, zve.idskl AS cehId
+  SELECT r.id, r.idgnm, RTRIM(r.vid) AS vid, r.pril, i.pril AS productPril, p.nod, i.nop, zve.idskl AS cehId
   FROM razpad r
   JOIN pro_izd i ON i.id = r.idizd AND i.status_k = 'start'
   JOIN pro_por p ON p.id = i.idpor
@@ -49,6 +51,21 @@ export const MAX_KOL_SQL = `
   SELECT nal = MIN(dbo.f_nal(idgnm))
   FROM razpad
   WHERE vid != 'M' AND f_bottom IS NULL AND @idrazpad IN (id, idfat)
+`;
+
+export const CHILDREN_SQL = `
+  SELECT COUNT(*) AS children
+  FROM razpad r
+  JOIN razpad parent ON parent.id = r.idfat
+  WHERE r.idfat = @idrazpad
+    AND r.f_virtual IS NULL
+    AND r.vid <> 'I'
+    AND r.idvip <> (SELECT TOP 1 lis.id FROM lis WHERE lis.vko = 'work_vip' AND lis.kod = 'SE')
+    AND (
+      ISNULL(parent.nopc, '') NOT IN ('1.2', '3')
+      OR (parent.nopc = '1.2' AND r.nopc = '1.2.6')
+      OR (parent.nopc = '3' AND r.nopc = '3.2')
+    )
 `;
 
 export const WAREHOUSES_SQL = `
@@ -99,11 +116,13 @@ export const LOCK_SQL = `
   SELECT @lock AS lockResult;
 `;
 
-export const LOCK_NOD_SQL = `
-  SELECT MAX(opc.nod) AS nod, MAX(opc.id) AS lastId
-  FROM opc WITH (UPDLOCK, HOLDLOCK)
+export const LAST_ID_SQL = `
+  SELECT MAX(opc.id) AS lastId
+  FROM opc
   WHERE opc.vid = '>'
 `;
+
+export const RESET_CONTEXT_SQL = "SET CONTEXT_INFO 0x0";
 
 export const CREATE_SQL = `exec usp_elprom_LK_ZGP 'LK', @idusr, null, @idrazpad, @idgnm, @idskl_mat, @idskl_ceh, @kol, null`;
 
@@ -171,6 +190,7 @@ async function warehouseChoices(session: Session, row: Row) {
 export async function loadLkDefaults(store: LkStore, razpadId: number, operatorDefault: number | null): Promise<LkDefaults> {
   const row = await loadRow(store.read, razpadId);
   const maxKol = finite((await store.read.query(MAX_KOL_SQL, { idrazpad: razpadId })).recordset[0]?.nal);
+  const eligibleChildren = finite((await store.read.query(CHILDREN_SQL, { idrazpad: razpadId })).recordset[0]?.children) ?? 0;
   const choices = await warehouseChoices(store.read, row);
   const operators: Operator[] = (await store.read.query(OPERATORS_SQL)).recordset.map((item) => ({
     id: Number(item.id),
@@ -180,13 +200,36 @@ export async function loadLkDefaults(store: LkStore, razpadId: number, operatorD
     razpadId,
     idgnm: finite(row.idgnm),
     orderNo: orderLabel(row.nod, row.nop),
-    kol: defaultKol(row.productPril, row.pril),
+    kol: defaultKol(row.productPril, row.pril, row.vid),
     maxKol,
     stockWarning: stockWarning(maxKol),
+    eligibleChildren,
+    noLinesWarning: eligibleChildren === 0,
     ...choices,
     operatorId: operators.some((item) => item.id === operatorDefault) ? operatorDefault : null,
     operators,
   };
+}
+
+type SqlErrorLike = { number?: unknown; message?: unknown; code?: unknown; precedingErrors?: unknown; originalError?: unknown };
+
+function sqlErrors(error: unknown): SqlErrorLike[] {
+  if (error == null || typeof error !== "object") return [];
+  const item = error as SqlErrorLike;
+  const preceding = Array.isArray(item.precedingErrors) ? (item.precedingErrors as SqlErrorLike[]) : [];
+  const original = item.code === "EABORT" && item.originalError ? sqlErrors(item.originalError) : [];
+  return [...original, ...preceding, item];
+}
+
+export function closedPeriodError(error: unknown): LkCreateError | null {
+  const errors = sqlErrors(error);
+  if (!errors.some((item) => item.number === 3609)) return null;
+  const detail = errors
+    .filter((item) => typeof item.number === "number" && item.number !== 3609 && typeof item.message === "string")
+    .map((item) => String(item.message).trim())
+    .filter(Boolean)[0];
+  const base = "Периодът е приключен. LK не е създадена.";
+  return new LkCreateError(detail ? `${base} ${detail}` : base, 409);
 }
 
 export async function writeLk(store: LkStore, input: LkCreateInput): Promise<LkCreated> {
@@ -208,9 +251,9 @@ export async function writeLk(store: LkStore, input: LkCreateInput): Promise<LkC
   try {
     const lock = finite((await tx.query(LOCK_SQL)).recordset[0]?.lockResult);
     if (lock == null || lock < 0) throw new LkCreateError("Друга LK се създава в момента. Опитайте отново.", 409);
-    const lastId = finite((await tx.query(LOCK_NOD_SQL)).recordset[0]?.lastId) ?? 0;
+    const lastId = finite((await tx.query(LAST_ID_SQL)).recordset[0]?.lastId) ?? 0;
 
-    await tx.batch("SET CONTEXT_INFO 0x0");
+    await tx.batch(RESET_CONTEXT_SQL);
     const result = await tx.query(CREATE_SQL, {
       idusr: input.operatorId,
       idrazpad: input.razpadId,
@@ -228,17 +271,28 @@ export async function writeLk(store: LkStore, input: LkCreateInput): Promise<LkC
     await tx.query(TXT_SQL, { idopc: created.id });
     await tx.commit();
   } catch (error) {
-    try {
-      await tx.batch("SET CONTEXT_INFO 0x0");
-    } catch {
-      // Транзакцията може вече да е прекратена от тригер.
+    const closed = closedPeriodError(error);
+    let aborted = closed != null;
+    if (!aborted) {
+      try {
+        await tx.batch(RESET_CONTEXT_SQL);
+      } catch {
+        aborted = true;
+      }
     }
     try {
       await tx.rollback();
     } catch {
-      // Тригерът може вече да е върнал транзакцията.
+      aborted = true;
     }
-    throw error;
+    if (aborted) {
+      try {
+        await tx.resetAfterAbort();
+      } catch {
+        // Връзката е прекъсната и сесията вече не се ползва.
+      }
+    }
+    throw closed ?? error;
   }
   return { ok: true, id: created.id, nod: created.nod, razpadId: input.razpadId };
 }
@@ -296,15 +350,32 @@ async function sqlStore(): Promise<LkStore> {
   return {
     read: session(() => pool.request()),
     async begin() {
-      const tx = new sql.Transaction(pool);
+      const writer = await writerConnection();
+      const tx = new sql.Transaction(writer);
       await tx.begin();
       return {
         ...session(() => new sql.Request(tx)),
         commit: () => tx.commit(),
         rollback: () => tx.rollback(),
+        resetAfterAbort: async () => {
+          try {
+            await writer.request().batch(RESET_CONTEXT_SQL);
+          } catch (error) {
+            await closeWriter();
+            throw error;
+          }
+        },
       };
     },
   };
+}
+
+let writerQueue: Promise<unknown> = Promise.resolve();
+
+function oneWriter<T>(task: () => Promise<T>): Promise<T> {
+  const next = writerQueue.then(task, task);
+  writerQueue = next.catch(() => undefined);
+  return next;
 }
 
 const gate = new LkCreateGate();
@@ -320,5 +391,5 @@ export async function lkDefaults(razpadId: number): Promise<LkDefaults> {
 
 export async function createLk(body: unknown): Promise<LkCreated> {
   const input = parseLkCreate(body, operatorDefault());
-  return gate.run(input, async (next) => writeLk(await sqlStore(), next));
+  return gate.run(input, (next) => oneWriter(async () => writeLk(await sqlStore(), next)));
 }

@@ -82,11 +82,11 @@ sh scripts/start-prod.sh
 
 Десен клик върху колоната LK отваря **Създай нова LK**. Една LK е за един `razpad.id`. На събран детайл с няколко поръчки командата е изключена и трябва да се избере ред на една поръчка.
 
-- `GET /api/lk/defaults?razpadId=` само чете. Връща количеството `pro_izd.pril * razpad.pril`, Max количество `min(dbo.f_nal(idgnm))`, склада за материали `skl.kod = '09'`, цеха `lis.idskl` на `razpad.idzve`, списъка със складове и операторите.
+- `GET /api/lk/defaults?razpadId=` само чете. Връща количеството `pro_izd.pril * razpad.pril` (за изделие `vid = 'I'` без `razpad.pril` е `pro_izd.pril`), Max количество `min(dbo.f_nal(idgnm))`, склада за материали `skl.kod = '09'`, цеха `lis.idskl` на `razpad.idzve`, списъка със складове и операторите. `noLinesWarning` показва, че няма подходящи деца и LK ще е без редове.
 - Складовете са `skl` с `vko = 'skl'`, `isnull(out,'') <> char(164)` и `sort <> 99`, подредени по `sort, kod, ime`.
-- Операторите са активни `dom` записи с ред в `guard`. Четат се само `dom.id` и `dom.ime`. `INEX_LK_OPERATOR_ID` по избор задава оператор по подразбиране.
+- Операторите са активни `dom` записи с ред в `guard`. Четат се само `dom.id` и `dom.ime`. Браузърът помни последния избран оператор. `INEX_LK_OPERATOR_ID` е резервната стойност по подразбиране.
 - `POST /api/lk` записва в ERP само с `confirm: true`. Тялото съдържа `razpadId`, цяло положително `kol`, `warehouseMatId`, `warehouseCehId` и `operatorId`. По избор `requestId` пази от двоен запис.
-- Записът е в една транзакция. Номерът `nod` се заключва, `usp_elprom_LK_ZGP 'LK'` се изпълнява с активни тригери и после `opc.txt` се допълва под `context_info 0x234`. При грешка транзакцията се връща.
+- Записът е в една транзакция. Уеб записите се нареждат чрез `sp_getapplock`, `usp_elprom_LK_ZGP 'LK'` се изпълнява с активни тригери и после `opc.txt` се допълва под `context_info 0x234`. При грешка транзакцията се връща. Приключен период се връща като 409.
 
 ## Тестове
 

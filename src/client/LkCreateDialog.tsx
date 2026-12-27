@@ -1,9 +1,28 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { parseLkCreate, type LkCreated, type LkCreateInput, type LkDefaults, type Warehouse } from "../lk-create";
+import { initialOperator, parseLkCreate, type LkCreated, type LkCreateInput, type LkDefaults, type Warehouse } from "../lk-create";
 import { formatPlan } from "../schedule";
 
 function warehouseLabel(item: Warehouse): string {
   return [item.kod, item.ime].filter(Boolean).join(" ");
+}
+
+const OPERATOR_KEY = "inexerpai.lk.operatorId";
+
+function rememberedOperator(): string | null {
+  try {
+    return window.localStorage.getItem(OPERATOR_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function rememberOperator(id: string): void {
+  if (!id) return;
+  try {
+    window.localStorage.setItem(OPERATOR_KEY, id);
+  } catch {
+    // Без достъп до паметта на браузъра изборът важи само за този диалог.
+  }
 }
 
 function newRequestId(): string {
@@ -57,7 +76,8 @@ export function LkCreateDialog({
         setKol(next.kol == null ? "" : String(next.kol));
         setMat(next.warehouseMatId == null ? "" : String(next.warehouseMatId));
         setCeh(next.warehouseCehId == null ? "" : String(next.warehouseCehId));
-        setOperator(next.operatorId == null ? "" : String(next.operatorId));
+        const chosen = initialOperator(rememberedOperator(), next.operators, next.operatorId);
+        setOperator(chosen == null ? "" : String(chosen));
       })
       .catch((reason: unknown) => {
         if (!cancel) setError(message(reason));
@@ -82,6 +102,7 @@ export function LkCreateDialog({
         { razpadId, kol, warehouseMatId: mat, warehouseCehId: ceh, operatorId: operator, confirm: true, requestId: requestId.current },
         null,
       );
+      rememberOperator(String(input.operatorId));
       setError("");
       setPending(input);
     } catch (reason: unknown) {
@@ -140,6 +161,11 @@ export function LkCreateDialog({
             Внимание! Липсва наличност - {maxText}. Можете да продължите.
           </p>
         ) : null}
+        {defaults?.noLinesWarning ? (
+          <p className="lk-warning lk-no-lines" role="alert">
+            Внимание! Няма подходящи компоненти. LK ще бъде създадена без редове. Можете да продължите.
+          </p>
+        ) : null}
         {defaults && !pending ? (
           <form className="lk-form" onSubmit={review} noValidate>
             <label>
@@ -170,7 +196,7 @@ export function LkCreateDialog({
             </label>
             <label>
               Оператор
-              <select value={operator} onChange={(event) => setOperator(event.target.value)} required>
+              <select value={operator} onChange={(event) => { setOperator(event.target.value); rememberOperator(event.target.value); }} required>
                 <option value="">Изберете оператор</option>
                 {defaults.operators.map((item) => (
                   <option key={item.id} value={item.id}>{item.ime || item.id}</option>

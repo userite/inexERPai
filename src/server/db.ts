@@ -17,7 +17,28 @@ export function connection(): Promise<ConnectionPool> {
   return pool;
 }
 
-async function openPool(env: SqlEnv): Promise<ConnectionPool> {
+let writer: Promise<ConnectionPool> | null = null;
+
+/** Отделен пул с една връзка, за да може context_info да се нулира на същата сесия. */
+export function writerConnection(): Promise<ConnectionPool> {
+  if (!writer) {
+    const env = loadEnv();
+    password = env.password;
+    writer = openPool(env, 1).catch((error: unknown) => {
+      writer = null;
+      throw error;
+    });
+  }
+  return writer;
+}
+
+export async function closeWriter(): Promise<void> {
+  const current = writer;
+  writer = null;
+  if (current) await (await current).close().catch(() => undefined);
+}
+
+async function openPool(env: SqlEnv, max = 4): Promise<ConnectionPool> {
   const opened = new sql.ConnectionPool({
     server: env.server,
     port: env.port,
@@ -31,7 +52,7 @@ async function openPool(env: SqlEnv): Promise<ConnectionPool> {
       trustServerCertificate: true,
       useUTC: true,
     },
-    pool: { max: 4, min: 0, idleTimeoutMillis: 30_000 },
+    pool: { max, min: 0, idleTimeoutMillis: 30_000 },
   });
   await opened.connect();
   return opened;

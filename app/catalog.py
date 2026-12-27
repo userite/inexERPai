@@ -127,7 +127,7 @@ ENDPOINTS: list[dict[str, Any]] = [
         "success_status": 200,
         "contract": {
             "writes": None,
-            "kol": "pro_izd.pril * razpad.pril",
+            "kol": "pro_izd.pril * razpad.pril; за изделие vid = 'I' с razpad.pril null е pro_izd.pril",
             "maxKol": "min(dbo.f_nal(idgnm)) от razpad, където vid != 'M', f_bottom is null и razpad.id е в (id, idfat)",
             "warehouseMatId": "skl с vko = 'skl' и kod = '09'",
             "warehouseCehId": "lis.idskl на razpad.idzve",
@@ -137,6 +137,7 @@ ENDPOINTS: list[dict[str, Any]] = [
             "rules": [
                 "само четене",
                 "stockWarning е true при maxKol <= 0 или липсваща стойност",
+                "noLinesWarning е true, когато няма подходящи деца за dvi",
                 "от dom се четат само id и ime",
             ],
         },
@@ -183,7 +184,8 @@ ENDPOINTS: list[dict[str, Any]] = [
                 "записът започва само с confirm: true",
                 "процедурата върви с активни тригери",
                 "след нея opc.txt се допълва под context_info 0x234 в същата връзка и контекстът се нулира",
-                "всичко е в една транзакция; номерът nod се заключва за времето на записа",
+                "всичко е в една транзакция; уеб записите се нареждат един след друг чрез sp_getapplock",
+                "приключен период връща 409 и не създава LK",
                 "при грешка от процедурата транзакцията се връща и не се търси по-стара LK",
                 "двоен запис за същия ред или същия requestId се спира",
             ],

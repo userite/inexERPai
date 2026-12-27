@@ -22,6 +22,8 @@ export type LkDefaults = {
   kol: number | null;
   maxKol: number | null;
   stockWarning: boolean;
+  eligibleChildren: number;
+  noLinesWarning: boolean;
   warehouseMatId: number | null;
   warehouseCehId: number | null;
   operatorId: number | null;
@@ -62,11 +64,18 @@ export function envOperatorId(raw: string): number | null {
   }
 }
 
-export function defaultKol(productPlan: unknown, razpadPril: unknown): number | null {
+export function defaultKol(productPlan: unknown, razpadPril: unknown, vid: unknown = null): number | null {
   const plan = finite(productPlan);
   const pril = finite(razpadPril);
+  if (plan != null && razpadPril == null && String(vid ?? "").trim() === "I") return plan;
   if (plan == null || pril == null) return null;
   return Math.round(plan * pril * 1000) / 1000;
+}
+
+export function initialOperator(remembered: string | null, operators: Operator[], fallback: number | null): number | null {
+  const id = remembered && /^\d+$/.test(remembered) ? Number(remembered) : null;
+  if (id != null && operators.some((item) => item.id === id)) return id;
+  return fallback;
 }
 
 export function stockWarning(maxKol: number | null): boolean {
