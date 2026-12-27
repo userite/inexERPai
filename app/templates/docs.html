@@ -111,7 +111,7 @@
         <li>Склад Материали по подразбиране е <code>skl.kod = '09'</code>, а Цех е <code>lis.idskl</code> на <code>razpad.idzve</code>. Списъкът е <code>skl</code> с <code>vko = 'skl'</code>, <code>isnull(out,'') &lt;&gt; char(164)</code> и <code>sort &lt;&gt; 99</code>.</li>
         <li>Операторите са активни <code>dom</code> записи с ред в <code>guard</code>. Четат се само <code>dom.id</code> и <code>dom.ime</code>. Операторът е задължителен и се проверява преди запис. Браузърът помни последния избран оператор. Ако няма запомнен, се ползва <code>INEX_LK_OPERATOR_ID</code>.</li>
         <li>Записът иска <code>confirm: true</code>. В една транзакция се изпълнява <code>usp_elprom_LK_ZGP 'LK'</code> с активни тригери, след което <code>opc.txt</code> се допълва под <code>context_info 0x234</code>.</li>
-        <li>Грешка от процедурата връща транзакцията. Приключен период се връща като 409. Отговорът съдържа <code>id</code> и <code>nod</code> на новата LK.</li>
+        <li>Грешка от процедурата връща транзакцията. Приключен период се връща като 409. Отговорът съдържа <code>id</code> и <code>nod</code> на новата LK. След записа <code>razpad.resurs</code> се преизчислява само за същия ред и се връща като <code>resurs</code>.</li>
       </ul>
     </section>
 

@@ -286,6 +286,8 @@ export function App() {
           {createdLk ? (
             <p className="lk-success" role="status">
               Създадена е LK {createdLk.nod} за razpad.id {createdLk.razpadId}.
+              {createdLk.resurs != null ? ` Ново +LK: ${formatPlan(createdLk.resurs)}.` : ""}
+              {createdLk.resursError ? ` +LK не е преизчислено: ${createdLk.resursError} Натиснете Преизчисли.` : ""}
             </p>
           ) : null}
           {current ? <h2>{current.name}</h2> : null}

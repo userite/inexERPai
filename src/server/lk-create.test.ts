@@ -18,10 +18,12 @@ import {
   WAREHOUSE_BY_ID_SQL,
   WAREHOUSES_SQL,
   writeLk,
+  writeLkAndRecalc,
   type LkStore,
   type Row,
   type Session,
 } from "./lk-create";
+import { ROW_COMPONENTS_SQL, ROW_RESURS_SQL, ROW_RESURS_UPDATE_SQL } from "./recalc";
 
 const body = { razpadId: 501, kol: 12, warehouseMatId: 9, warehouseCehId: 20, operatorId: 7, confirm: true };
 
@@ -223,6 +225,45 @@ describe("LK server", () => {
       assert.deepEqual(log.slice(-2), ["rollback", "reset-after-abort"]);
       assert.ok(!log.includes("commit"));
     }
+  });
+
+  it("преизчислява +LK само за същия ред след успешна LK", async () => {
+    const { store, log, calls } = fakeStore(new Map<string, Row[] | Error>([
+      [ROW_RESURS_SQL, [{ id: 501, vid: "D", pril: 44, spril: 1, lk: 24 }]],
+      [ROW_COMPONENTS_SQL, [{ id: 600, idgnm: 1, pril: 1, nal: 30 }]],
+      [ROW_RESURS_UPDATE_SQL, []],
+    ]));
+    const created = await writeLkAndRecalc(store, parseLkCreate(body, null));
+    assert.equal(created.resurs, 20);
+    assert.deepEqual(calls.get(ROW_RESURS_SQL), { id: 501 });
+    assert.deepEqual(calls.get(ROW_COMPONENTS_SQL), { id: 501 });
+    assert.deepEqual(calls.get(ROW_RESURS_UPDATE_SQL), { id: 501, resurs: 20 });
+    assert.deepEqual(log.slice(log.indexOf("commit")), [
+      "commit",
+      `read:${ROW_RESURS_SQL}`,
+      `read:${ROW_COMPONENTS_SQL}`,
+      "begin",
+      `tx:${ROW_RESURS_UPDATE_SQL}`,
+      "commit",
+    ]);
+    assert.match(ROW_RESURS_UPDATE_SQL, /SET CONTEXT_INFO 0x234;[\s\S]*WHERE id = @id;[\s\S]*SET CONTEXT_INFO 0x0;/);
+  });
+
+  it("пази създадената LK, ако преизчислението се провали", async () => {
+    const { store, log } = fakeStore(new Map<string, Row[] | Error>([
+      [ROW_RESURS_SQL, [{ id: 501, vid: "I", pril: 10, spril: 1, lk: 4 }]],
+      [ROW_COMPONENTS_SQL, []],
+      [ROW_RESURS_UPDATE_SQL, new Error("resurs write failed")],
+    ]));
+    const created = await writeLkAndRecalc(store, parseLkCreate(body, null));
+    assert.equal(created.ok, true);
+    assert.equal(created.resurs, null);
+    assert.equal(created.resursError, "resurs write failed");
+    assert.deepEqual(log.slice(-3), ["tx:SET CONTEXT_INFO 0x0", "rollback", "reset-after-abort"]);
+
+    const failed = fakeStore(new Map([[CREATE_SQL, new Error("no")]]));
+    await assert.rejects(writeLkAndRecalc(failed.store, parseLkCreate(body, null)));
+    assert.ok(!failed.calls.has(ROW_RESURS_SQL));
   });
 
   it("спира двоен запис", async () => {

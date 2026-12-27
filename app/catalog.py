@@ -148,10 +148,10 @@ ENDPOINTS: list[dict[str, Any]] = [
         "method": "POST",
         "path": "/api/lk",
         "title": "Създай нова LK (запис в ERP)",
-        "summary": "Създава истинска LK в ERP чрез usp_elprom_LK_ZGP за един razpad.id.",
+        "summary": "Създава истинска LK в ERP чрез usp_elprom_LK_ZGP за един razpad.id и после преизчислява +LK само за този ред.",
         "available": True,
         "unavailable_reason": None,
-        "write_warning": "Внимание: това извикване записва в ERP. Създава нова LK и променя opc, dvi, opp, ppp и наличностите в mes.",
+        "write_warning": "Внимание: това извикване записва в ERP. Създава нова LK и променя opc, dvi, opp, ppp и наличностите в mes, после обновява razpad.resurs на реда.",
         "params": [],
         "body": {
             "content_type": "application/json",
@@ -178,7 +178,7 @@ ENDPOINTS: list[dict[str, Any]] = [
         "contract": {
             "writes": "opc, dvi, opp, ppp; mes чрез тригерите",
             "procedure": "exec usp_elprom_LK_ZGP 'LK', @idusr, null, @idrazpad, @idgnm, @idskl_mat, @idskl_ceh, @kol, null",
-            "response": {"ok": True, "id": "opc.id", "nod": "opc.nod", "razpadId": "razpad.id"},
+            "response": {"ok": True, "id": "opc.id", "nod": "opc.nod", "razpadId": "razpad.id", "resurs": "новото razpad.resurs на реда"},
             "rules": [
                 "една LK за един razpad.id",
                 "записът започва само с confirm: true",
@@ -186,6 +186,8 @@ ENDPOINTS: list[dict[str, Any]] = [
                 "след нея opc.txt се допълва под context_info 0x234 в същата връзка и контекстът се нулира",
                 "всичко е в една транзакция; уеб записите се нареждат един след друг чрез sp_getapplock",
                 "приключен период връща 409 и не създава LK",
+                "след успешен запис преизчислява razpad.resurs само за същия razpad.id по правилото на Преизчисли",
+                "ако преизчислението се провали, LK остава записана, resurs е null и има resursError",
                 "при грешка от процедурата транзакцията се връща и не се търси по-стара LK",
                 "двоен запис за същия ред или същия requestId се спира",
             ],

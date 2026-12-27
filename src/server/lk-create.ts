@@ -14,8 +14,10 @@ import {
   type Warehouse,
 } from "../lk-create";
 import { orderLabel } from "../schedule";
-import { closeWriter, connection, writerConnection } from "./db";
-import { optionalEnv } from "./env";
+import { closeWriter, connection, sqlPassword, writerConnection } from "./db";
+import type { ComponentStock } from "../lk-resurs";
+import { optionalEnv, publicError } from "./env";
+import { ROW_COMPONENTS_SQL, ROW_RESURS_SQL, ROW_RESURS_UPDATE_SQL, rowResurs, type ScheduleRow } from "./recalc";
 
 export type Row = Record<string, unknown>;
 export type QueryResult = { recordset: Row[]; recordsets: Row[][] };
@@ -297,6 +299,34 @@ export async function writeLk(store: LkStore, input: LkCreateInput): Promise<LkC
   return { ok: true, id: created.id, nod: created.nod, razpadId: input.razpadId };
 }
 
+export async function recalcRowResurs(store: LkStore, razpadId: number): Promise<number> {
+  const row = (await store.read.query(ROW_RESURS_SQL, { id: razpadId })).recordset[0];
+  if (!row) throw new LkCreateError(`Няма стартиран ред razpad ${razpadId}.`, 404);
+  const components = (await store.read.query(ROW_COMPONENTS_SQL, { id: razpadId })).recordset;
+  const resurs = rowResurs(row as unknown as ScheduleRow, components as unknown as ComponentStock[]);
+  const tx = await store.begin();
+  try {
+    await tx.query(ROW_RESURS_UPDATE_SQL, { id: razpadId, resurs });
+    await tx.commit();
+  } catch (error) {
+    await tx.batch(RESET_CONTEXT_SQL).catch(() => undefined);
+    await tx.rollback().catch(() => undefined);
+    await tx.resetAfterAbort().catch(() => undefined);
+    throw error;
+  }
+  return resurs;
+}
+
+/** LK вече е записана, затова грешка при преизчислението не отменя отговора. */
+export async function writeLkAndRecalc(store: LkStore, input: LkCreateInput): Promise<LkCreated> {
+  const created = await writeLk(store, input);
+  try {
+    return { ...created, resurs: await recalcRowResurs(store, input.razpadId) };
+  } catch (error) {
+    return { ...created, resurs: null, resursError: publicError(error, sqlPassword()) };
+  }
+}
+
 export class LkCreateGate {
   private readonly running = new Set<number>();
   private readonly done = new Map<string, { key: string; result: Promise<LkCreated> }>();
@@ -393,5 +423,5 @@ export async function createLk(body: unknown, sessionOperator: number | null = n
   const input = sessionOperator == null
     ? parseLkCreate(body, operatorDefault())
     : parseLkCreate(body, null, sessionOperator);
-  return gate.run(input, (next) => oneWriter(async () => writeLk(await sqlStore(), next)));
+  return gate.run(input, (next) => oneWriter(async () => writeLkAndRecalc(await sqlStore(), next)));
 }

@@ -9,7 +9,7 @@ const started = `
   JOIN lis zve ON zve.id = r.idzve AND zve.vko = 'work_zveno'
 `;
 
-type ScheduleRow = {
+export type ScheduleRow = {
   id: number;
   vid: string | null;
   pril: unknown;
@@ -21,6 +21,46 @@ export type RecalcSummary = {
   ok: true;
   updated: number;
 };
+
+export function rowResurs(row: ScheduleRow, components: ComponentStock[]): number {
+  return extraWholeUnits(planQuantity(row.vid, row.pril, row.spril), row.lk, components);
+}
+
+export const ROW_RESURS_SQL = `
+  SELECT
+    r.id,
+    RTRIM(r.vid) AS vid,
+    i.pril,
+    r.spril,
+    (SELECT SUM(opc.dvikol) FROM opc WHERE opc.idrazpad = r.id AND opc.vid = '>') AS lk
+  FROM razpad r
+  ${started}
+  WHERE r.f_bottom IS NULL AND r.id = @id
+`;
+
+export const ROW_COMPONENTS_SQL = `
+  SELECT
+    c.id,
+    c.idgnm,
+    c.pril,
+    dbo.f_nal(c.idgnm) AS nal
+  FROM razpad c
+  WHERE c.idfat = @id
+`;
+
+export const ROW_RESURS_UPDATE_SQL = `
+  SET CONTEXT_INFO 0x234;
+  BEGIN TRY
+    UPDATE razpad
+    SET resurs = @resurs
+    WHERE id = @id;
+  END TRY
+  BEGIN CATCH
+    SET CONTEXT_INFO 0x0;
+    THROW;
+  END CATCH
+  SET CONTEXT_INFO 0x0;
+`;
 
 export async function recalculateResurs(): Promise<RecalcSummary> {
   const pool = await connection();
@@ -70,9 +110,7 @@ export async function recalculateResurs(): Promise<RecalcSummary> {
   const updates: Array<{ id: number; resurs: number }> = [];
   for (const row of rows.recordset as ScheduleRow[]) {
     try {
-      const plan = planQuantity(row.vid, row.pril, row.spril);
-      const resurs = extraWholeUnits(plan, row.lk, byParent.get(row.id) ?? []);
-      updates.push({ id: row.id, resurs });
+      updates.push({ id: row.id, resurs: rowResurs(row, byParent.get(row.id) ?? []) });
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       throw new LkResursError(`Ред razpad ${row.id}: ${detail}`);

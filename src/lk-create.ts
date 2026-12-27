@@ -45,6 +45,8 @@ export type LkCreated = {
   id: number;
   nod: string;
   razpadId: number;
+  resurs?: number | null;
+  resursError?: string;
 };
 
 export function positiveInt(value: unknown, label: string): number {
