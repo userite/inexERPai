@@ -68,7 +68,32 @@ async def _proxy_schedule(
             content={"error": "API на графика не е достъпно."},
         )
     media = upstream.headers.get("content-type", "application/json; charset=utf-8")
-    return Response(content=upstream.content, status_code=upstream.status_code, media_type=media)
+    response = Response(content=upstream.content, status_code=upstream.status_code, media_type=media)
+    for cookie in upstream.headers.get_list("set-cookie"):
+        response.headers.append("set-cookie", cookie)
+    if (headers and "Cookie" in headers) or "set-cookie" in upstream.headers:
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def _session_headers(request: Request) -> dict[str, str]:
+    headers = {
+        "X-Forwarded-For": request.client.host if request.client else "unknown",
+        "X-Forwarded-Proto": request.url.scheme,
+    }
+    cookie = request.headers.get("cookie")
+    if cookie:
+        headers["Cookie"] = cookie
+    return headers
+
+
+async def _proxy_json(request: Request, path: str) -> Response:
+    content = await request.body()
+    if len(content) > 16_384:
+        return JSONResponse(status_code=413, content={"error": "Заявката е твърде голяма."})
+    headers = _session_headers(request)
+    headers["Content-Type"] = request.headers.get("content-type", "")
+    return await _proxy_schedule(path, "POST", content=content, headers=headers)
 
 
 @app.get("/healthz")
@@ -185,15 +210,29 @@ async def api_lk_defaults(razpadId: str = Query("")) -> Response:
 
 @app.post("/api/lk")
 async def api_lk_create(request: Request) -> Response:
-    content = await request.body()
-    if len(content) > 16_384:
-        return JSONResponse(status_code=413, content={"error": "Заявката е твърде голяма."})
-    return await _proxy_schedule(
-        "/api/lk",
-        "POST",
-        content=content,
-        headers={"Content-Type": request.headers.get("content-type", "")},
-    )
+    return await _proxy_json(request, "/api/lk")
+
+
+@app.get("/api/auth/operators")
+async def api_auth_operators() -> Response:
+    return await _proxy_schedule("/api/auth/operators")
+
+
+@app.get("/api/auth/session")
+async def api_auth_session(request: Request) -> Response:
+    response = await _proxy_schedule("/api/auth/session", headers=_session_headers(request))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@app.post("/api/auth/login")
+async def api_auth_login(request: Request) -> Response:
+    return await _proxy_json(request, "/api/auth/login")
+
+
+@app.post("/api/auth/logout")
+async def api_auth_logout(request: Request) -> Response:
+    return await _proxy_schedule("/api/auth/logout", "POST", headers=_session_headers(request))
 
 
 @app.get("/", response_class=HTMLResponse)

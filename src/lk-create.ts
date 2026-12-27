@@ -88,7 +88,7 @@ export function finite(value: unknown): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
-export function parseLkCreate(body: unknown, fallbackOperator: number | null): LkCreateInput {
+export function parseLkCreate(body: unknown, fallbackOperator: number | null, sessionOperator: number | null = null): LkCreateInput {
   if (body == null || typeof body !== "object" || Array.isArray(body)) {
     throw new LkCreateError("Очаква се JSON обект.");
   }
@@ -100,7 +100,7 @@ export function parseLkCreate(body: unknown, fallbackOperator: number | null): L
   const kol = positiveInt(data.kol, "Количество");
   const warehouseMatId = positiveInt(data.warehouseMatId, "Склад Материали");
   const warehouseCehId = positiveInt(data.warehouseCehId, "Цех");
-  const operator = data.operatorId == null || data.operatorId === "" ? fallbackOperator : data.operatorId;
+  const operator = sessionOperator ?? (data.operatorId == null || data.operatorId === "" ? fallbackOperator : data.operatorId);
   if (operator == null) throw new LkCreateError("Операторът е задължителен.");
   const operatorId = positiveInt(operator, "Оператор");
   let requestId: string | null = null;

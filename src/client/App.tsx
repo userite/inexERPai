@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { formatDue, formatPlan, type DetailGroup, type DetailRow, type ProductRow } from "../schedule";
-import type { LkCreated } from "../lk-create";
+import type { LkCreated, Operator } from "../lk-create";
+import { loadSession, OperatorLogin } from "./OperatorLogin";
 import { LkCreateDialog } from "./LkCreateDialog";
 import {
   applyMark,
@@ -52,6 +53,19 @@ export function App() {
   const [dialog, setDialog] = useState<DialogState>(null);
   const [lkTarget, setLkTarget] = useState<number | null>(null);
   const [createdLk, setCreatedLk] = useState<LkCreated | null>(null);
+  const [operator, setOperator] = useState<Operator | null>(null);
+
+  useEffect(() => {
+    let cancel = false;
+    loadSession()
+      .then((next) => {
+        if (!cancel) setOperator(next);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancel = true;
+    };
+  }, []);
   const [recalculating, setRecalculating] = useState(false);
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [breakdown, setBreakdown] = useState<BreakdownView | null>(null);
@@ -231,6 +245,7 @@ export function App() {
           <p className="mark">inexERPai</p>
           <h1>План-график</h1>
         </div>
+        <OperatorLogin operator={operator} onChange={setOperator} />
       </header>
       <div className="frame">
         <nav aria-label="Звена">
@@ -346,6 +361,7 @@ export function App() {
       {lkTarget != null ? (
         <LkCreateDialog
           razpadId={lkTarget}
+          sessionOperator={operator}
           onClose={() => setLkTarget(null)}
           onCreated={(created) => {
             setLkTarget(null);

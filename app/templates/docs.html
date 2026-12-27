@@ -116,6 +116,18 @@
     </section>
 
     <section class="panel">
+      <h2>Вход на оператор</h2>
+      <ul>
+        <li><code>GET /api/auth/operators</code> връща <code>id</code> и <code>ime</code> на активните оператори с ред в <code>guard</code>.</li>
+        <li><code>POST /api/auth/login</code> приема <code>operatorId</code> и <code>password</code>. Паролата се сравнява с изрязаното <code>dom.prl</code> и никога не се връща.</li>
+        <li>Сесията е подписана HttpOnly бисквитка за 12 часа. Ключът е <code>INEX_SESSION_SECRET</code>. Ако липсва, при старт се генерира временен ключ.</li>
+        <li>След 5 неуспешни опита за един оператор или 20 от един адрес входът се спира за до 15 минути.</li>
+        <li><code>GET /api/auth/session</code> показва влезлия оператор, а <code>POST /api/auth/logout</code> го изписва.</li>
+        <li>При вход <code>POST /api/lk</code> ползва оператора от сесията. Без вход остава изборът на оператор в диалога.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
       <h2>LK вариант 1</h2>
       <ul>
         <li>Само неосигурени поръчки със статус <code>start</code>.</li>

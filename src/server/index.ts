@@ -7,6 +7,9 @@ import { recalculateResurs } from "./recalc";
 import { LkCreateError, positiveInt } from "../lk-create";
 import { LkResursError } from "../lk-resurs";
 import { createLk, lkDefaults } from "./lk-create";
+import { clearedCookie, createAuthService, sessionCookie } from "./auth";
+
+const auth = createAuthService();
 
 const port = Number(process.env.SCHEDULE_PORT || 3001);
 const host = process.env.SCHEDULE_HOST || "127.0.0.1";
@@ -31,7 +34,34 @@ async function handle(
       return;
     }
     if (req.method === "POST" && url.pathname === "/api/lk") {
-      send(res, 201, await createLk(await readJson(req)));
+      const body = await readJson(req);
+      send(res, 201, await createLk(body, auth.sessionOperatorId(req.headers.cookie)));
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/auth/operators") {
+      send(res, 200, await auth.operators());
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/auth/session") {
+      const operator = await auth.current(req.headers.cookie);
+      if (!operator && auth.sessionOperatorId(req.headers.cookie) != null) {
+        auth.logout(req.headers.cookie);
+        res.setHeader("Set-Cookie", clearedCookie(isSecure(req)));
+      }
+      send(res, 200, { operator });
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/auth/login") {
+      const { operator, token } = await auth.login(await readJson(req), clientAddress(req));
+      auth.logout(req.headers.cookie);
+      res.setHeader("Set-Cookie", sessionCookie(token, isSecure(req)));
+      send(res, 200, { operator });
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/auth/logout") {
+      auth.logout(req.headers.cookie);
+      res.setHeader("Set-Cookie", clearedCookie(isSecure(req)));
+      send(res, 200, { operator: null });
       return;
     }
     // GET само чете. Записът в razpad.resurs е само POST /api/workshops/recalculate.
@@ -59,6 +89,15 @@ async function handle(
     const status = error instanceof LkCreateError ? error.status : error instanceof LkResursError ? 409 : 500;
     send(res, status, { error: publicError(error, sqlPassword()) });
   }
+}
+
+function isSecure(req: import("node:http").IncomingMessage): boolean {
+  return String(req.headers["x-forwarded-proto"] ?? "").split(",")[0]!.trim() === "https";
+}
+
+function clientAddress(req: import("node:http").IncomingMessage): string {
+  const forwarded = String(req.headers["x-forwarded-for"] ?? "").split(",")[0]!.trim();
+  return forwarded || req.socket.remoteAddress || "unknown";
 }
 
 async function readJson(req: import("node:http").IncomingMessage): Promise<unknown> {

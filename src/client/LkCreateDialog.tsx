@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { initialOperator, parseLkCreate, type LkCreated, type LkCreateInput, type LkDefaults, type Warehouse } from "../lk-create";
+import { initialOperator, parseLkCreate, type LkCreated, type LkCreateInput, type LkDefaults, type Operator, type Warehouse } from "../lk-create";
 import { formatPlan } from "../schedule";
 
 function warehouseLabel(item: Warehouse): string {
@@ -48,10 +48,12 @@ function message(reason: unknown): string {
 
 export function LkCreateDialog({
   razpadId,
+  sessionOperator = null,
   onClose,
   onCreated,
 }: {
   razpadId: number;
+  sessionOperator?: Operator | null;
   onClose: () => void;
   onCreated: (created: LkCreated) => void;
 }) {
@@ -101,8 +103,9 @@ export function LkCreateDialog({
       const input = parseLkCreate(
         { razpadId, kol, warehouseMatId: mat, warehouseCehId: ceh, operatorId: operator, confirm: true, requestId: requestId.current },
         null,
+        sessionOperator?.id ?? null,
       );
-      rememberOperator(String(input.operatorId));
+      if (!sessionOperator) rememberOperator(String(input.operatorId));
       setError("");
       setPending(input);
     } catch (reason: unknown) {
@@ -138,7 +141,7 @@ export function LkCreateDialog({
     const item = defaults?.warehouses.find((entry) => entry.id === id);
     return item ? warehouseLabel(item) : String(id);
   };
-  const operatorName = (id: number) => defaults?.operators.find((entry) => entry.id === id)?.ime || String(id);
+  const operatorName = (id: number) => (sessionOperator?.id === id ? sessionOperator.ime : "") || defaults?.operators.find((entry) => entry.id === id)?.ime || String(id);
   const maxText = defaults?.maxKol == null ? "няма данни" : formatPlan(defaults.maxKol);
 
   return (
@@ -194,6 +197,12 @@ export function LkCreateDialog({
                 ))}
               </select>
             </label>
+            {sessionOperator ? (
+              <label>
+                Оператор
+                <input value={sessionOperator.ime || String(sessionOperator.id)} readOnly />
+              </label>
+            ) : (
             <label>
               Оператор
               <select value={operator} onChange={(event) => { setOperator(event.target.value); rememberOperator(event.target.value); }} required>
@@ -203,6 +212,7 @@ export function LkCreateDialog({
                 ))}
               </select>
             </label>
+            )}
             {error ? <p className="error" role="alert">{error}</p> : null}
             <div className="lk-actions">
               <button type="button" className="secondary" onClick={close}>Отказ</button>

@@ -388,3 +388,22 @@ button.secondary {
 button.secondary:disabled {
   opacity: 0.55;
 }
+
+.operator-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.operator-bar .error {
+  margin: 0;
+}
+
+.operator-name {
+  color: #5c3317;
+  font-weight: 600;
+}
+
+.login-modal {
+  width: min(22rem, calc(100vw - 2rem));
+}

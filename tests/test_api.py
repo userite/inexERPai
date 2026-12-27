@@ -141,3 +141,35 @@ def test_lk_proxy_forwards_query_and_body():
         assert args[0] == "POST" and args[1].endswith("/api/lk")
         assert b'"razpadId"' in kwargs["content"]
         assert kwargs["headers"]["Content-Type"] == "application/json"
+
+
+def test_auth_catalog_and_cookie_proxy():
+    endpoints = {item["id"]: item for item in client.get("/api/catalog").json()["endpoints"]}
+    assert endpoints["auth-operators"]["path"] == "/api/auth/operators"
+    assert endpoints["auth-login"]["body"]["example"]["password"] == ""
+    assert endpoints["auth-session"]["path"] == "/api/auth/session"
+    assert endpoints["auth-logout"]["method"] == "POST"
+    assert "/api/auth/login" in client.get("/docs").text
+
+    with patch("app.main.httpx.AsyncClient") as client_cls:
+        instance = AsyncMock()
+        instance.request.return_value = httpx.Response(
+            200,
+            json={"operator": {"id": 7, "ime": "x"}},
+            headers={"set-cookie": "inex_session=abc; HttpOnly; Path=/"},
+        )
+        instance.__aenter__.return_value = instance
+        instance.__aexit__.return_value = False
+        client_cls.return_value = instance
+
+        response = client.post("/api/auth/login", json={"operatorId": 7, "password": "fixture-pw"})
+        assert response.headers["set-cookie"] == "inex_session=abc; HttpOnly; Path=/"
+        assert instance.request.call_args.kwargs["headers"]["X-Forwarded-For"]
+
+        for method, path in (("get", "/api/auth/session"), ("post", "/api/auth/logout"), ("post", "/api/lk")):
+            client.cookies.clear()
+            getattr(client, method)(path, headers={"cookie": "inex_session=abc"})
+            args, kwargs = instance.request.call_args
+            assert args[1].endswith(path)
+            assert kwargs["headers"]["Cookie"] == "inex_session=abc"
+        client.cookies.clear()

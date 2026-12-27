@@ -389,7 +389,9 @@ export async function lkDefaults(razpadId: number): Promise<LkDefaults> {
   return loadLkDefaults(await sqlStore(), razpadId, fallback);
 }
 
-export async function createLk(body: unknown): Promise<LkCreated> {
-  const input = parseLkCreate(body, operatorDefault());
+export async function createLk(body: unknown, sessionOperator: number | null = null): Promise<LkCreated> {
+  const input = sessionOperator == null
+    ? parseLkCreate(body, operatorDefault())
+    : parseLkCreate(body, null, sessionOperator);
   return gate.run(input, (next) => oneWriter(async () => writeLk(await sqlStore(), next)));
 }
