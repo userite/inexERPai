@@ -38,7 +38,7 @@ export type LkStore = {
 };
 
 export const ROW_SQL = `
-  SELECT r.id, r.idgnm, RTRIM(r.vid) AS vid, r.pril, i.pril AS productPril, p.nod, i.nop, zve.idskl AS cehId
+  SELECT r.id, r.idgnm, r.resurs, p.nod, i.nop, zve.idskl AS cehId
   FROM razpad r
   JOIN pro_izd i ON i.id = r.idizd AND i.status_k = 'start'
   JOIN pro_por p ON p.id = i.idpor
@@ -200,7 +200,7 @@ export async function loadLkDefaults(store: LkStore, razpadId: number, operatorD
     razpadId,
     idgnm: finite(row.idgnm),
     orderNo: orderLabel(row.nod, row.nop),
-    kol: defaultKol(row.productPril, row.pril, row.vid),
+    kol: defaultKol(row.resurs),
     maxKol,
     stockWarning: stockWarning(maxKol),
     eligibleChildren,

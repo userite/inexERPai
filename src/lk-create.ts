@@ -64,12 +64,13 @@ export function envOperatorId(raw: string): number | null {
   }
 }
 
-export function defaultKol(productPlan: unknown, razpadPril: unknown, vid: unknown = null): number | null {
-  const plan = finite(productPlan);
-  const pril = finite(razpadPril);
-  if (plan != null && razpadPril == null && String(vid ?? "").trim() === "I") return plan;
-  if (plan == null || pril == null) return null;
-  return Math.round(plan * pril * 1000) / 1000;
+/** Предложеното количество е +LK на реда, записано в razpad.resurs. */
+export function defaultKol(resurs: unknown): number | null {
+  return finite(resurs);
+}
+
+export function isZeroKol(value: string): boolean {
+  return value.trim() !== "" && Number(value.trim()) === 0;
 }
 
 export function initialOperator(remembered: string | null, operators: Operator[], fallback: number | null): number | null {

@@ -415,3 +415,9 @@ button.secondary:disabled {
 .login-modal {
   width: min(22rem, calc(100vw - 2rem));
 }
+
+.lk-form .lk-hint {
+  margin: -0.3rem 0 0;
+  color: #7a3e12;
+  font-size: 0.86rem;
+}

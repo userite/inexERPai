@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { initialOperator, parseLkCreate, type LkCreated, type LkCreateInput, type LkDefaults, type Operator, type Warehouse } from "../lk-create";
+import { initialOperator, isZeroKol, parseLkCreate, type LkCreated, type LkCreateInput, type LkDefaults, type Operator, type Warehouse } from "../lk-create";
 import { formatPlan } from "../schedule";
 
 function warehouseLabel(item: Warehouse): string {
@@ -99,6 +99,7 @@ export function LkCreateDialog({
 
   function review(event: FormEvent) {
     event.preventDefault();
+    if (isZeroKol(kol)) return;
     try {
       const input = parseLkCreate(
         { razpadId, kol, warehouseMatId: mat, warehouseCehId: ceh, operatorId: operator, confirm: true, requestId: requestId.current },
@@ -175,6 +176,12 @@ export function LkCreateDialog({
               Количество
               <input inputMode="numeric" value={kol} onChange={(event) => setKol(event.target.value)} required autoFocus />
             </label>
+            {defaults.kol == null ? (
+              <p className="lk-hint lk-needs-recalc">Няма изчислено +LK за този ред. Първо натиснете Преизчисли.</p>
+            ) : null}
+            {isZeroKol(kol) ? (
+              <p className="lk-hint lk-zero-kol" role="status">Количеството е 0. С него не може да се създаде LK.</p>
+            ) : null}
             <label>
               Max количество
               <input value={maxText} readOnly />
@@ -216,7 +223,7 @@ export function LkCreateDialog({
             {error ? <p className="error" role="alert">{error}</p> : null}
             <div className="lk-actions">
               <button type="button" className="secondary" onClick={close}>Отказ</button>
-              <button type="submit" className="recalc">Продължи</button>
+              <button type="submit" className="recalc" disabled={isZeroKol(kol)}>Продължи</button>
             </div>
           </form>
         ) : null}

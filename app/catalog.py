@@ -111,7 +111,7 @@ ENDPOINTS: list[dict[str, Any]] = [
         "method": "GET",
         "path": "/api/lk/defaults",
         "title": "Данни за нова LK",
-        "summary": "Връща стойностите по подразбиране за нова LK на един razpad.id, складовете и операторите. Само чете.",
+        "summary": "Връща стойностите по подразбиране за нова LK на един razpad.id, складовете и операторите. Количеството е +LK на реда (razpad.resurs). Само чете.",
         "available": True,
         "unavailable_reason": None,
         "params": [
@@ -127,7 +127,7 @@ ENDPOINTS: list[dict[str, Any]] = [
         "success_status": 200,
         "contract": {
             "writes": None,
-            "kol": "pro_izd.pril * razpad.pril; за изделие vid = 'I' с razpad.pril null е pro_izd.pril",
+            "kol": "razpad.resurs на реда (+LK); null, ако още не е изчислено с Преизчисли",
             "maxKol": "min(dbo.f_nal(idgnm)) от razpad, където vid != 'M', f_bottom is null и razpad.id е в (id, idfat)",
             "warehouseMatId": "skl с vko = 'skl' и kod = '09'",
             "warehouseCehId": "lis.idskl на razpad.idzve",

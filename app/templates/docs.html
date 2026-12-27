@@ -106,7 +106,7 @@
       <p><code>GET /api/lk/defaults?razpadId=</code> само чете стойностите за диалога. <code>POST /api/lk</code> записва истинска LK в ERP.</p>
       <ul>
         <li>Една LK е за един <code>razpad.id</code>. Сървърът сам чете <code>razpad.idgnm</code> и стойностите по подразбиране.</li>
-        <li>Количеството по подразбиране е <code>pro_izd.pril * razpad.pril</code>. За изделие с <code>vid = 'I'</code> и празно <code>razpad.pril</code> е <code>pro_izd.pril</code>. Записва се само положително цяло число.</li>
+        <li>Количеството по подразбиране е +LK на реда, <code>razpad.resurs</code>. Ако е празно, първо се натиска <strong>Преизчисли</strong>. С количество 0 не може да се създаде LK. Записва се само положително цяло число.</li>
         <li>Max количество е <code>min(dbo.f_nal(idgnm))</code> за реда и преките му деца. При <code>&lt;= 0</code> има предупреждение и записът може да продължи. Ако няма подходящи деца, има предупреждение, че LK ще е без редове.</li>
         <li>Склад Материали по подразбиране е <code>skl.kod = '09'</code>, а Цех е <code>lis.idskl</code> на <code>razpad.idzve</code>. Списъкът е <code>skl</code> с <code>vko = 'skl'</code>, <code>isnull(out,'') &lt;&gt; char(164)</code> и <code>sort &lt;&gt; 99</code>.</li>
         <li>Операторите са активни <code>dom</code> записи с ред в <code>guard</code>. Четат се само <code>dom.id</code> и <code>dom.ime</code>. Операторът е задължителен и се проверява преди запис. Браузърът помни последния избран оператор. Ако няма запомнен, се ползва <code>INEX_LK_OPERATOR_ID</code>.</li>

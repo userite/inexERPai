@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createdFromRecordsets, defaultKol, envOperatorId, initialOperator, parseLkCreate, stockWarning } from "../lk-create";
+import { createdFromRecordsets, defaultKol, envOperatorId, initialOperator, isZeroKol, parseLkCreate, stockWarning } from "../lk-create";
 import {
   CHECK_CREATED_SQL,
   CHILDREN_SQL,
@@ -29,7 +29,7 @@ function fakeStore(overrides: Map<string, Row[] | Error> = new Map(), serverAbor
   const log: string[] = [];
   const calls = new Map<string, Record<string, number | null>>();
   const data = new Map<string, Row[] | Error>([
-    [ROW_SQL, [{ id: 501, idgnm: 88, vid: "D", pril: 2, productPril: 6, nod: "1200", nop: 1, cehId: 20 }]],
+    [ROW_SQL, [{ id: 501, idgnm: 88, resurs: 12, nod: "1200", nop: 1, cehId: 20 }]],
     [MAX_KOL_SQL, [{ nal: 0 }]],
     [CHILDREN_SQL, [{ children: 3 }]],
     [WAREHOUSES_SQL, [{ id: 9, kod: "09", ime: "Материали" }, { id: 20, kod: "20", ime: "Цех" }]],
@@ -76,12 +76,12 @@ function fakeStore(overrides: Map<string, Row[] | Error> = new Map(), serverAbor
 
 describe("LK input", () => {
   it("смята количеството по подразбиране и предупреждението", () => {
-    assert.equal(defaultKol(6, 2), 12);
-    assert.equal(defaultKol(null, 2), null);
-    assert.equal(defaultKol(30, null, "I"), 30);
-    assert.equal(defaultKol(30, 2, "I"), 60);
-    assert.equal(defaultKol(30, null, "D"), null);
-    assert.equal(defaultKol(null, null, "I"), null);
+    assert.equal(defaultKol(32), 32);
+    assert.equal(defaultKol(0), 0);
+    assert.equal(defaultKol(null), null);
+    assert.equal(isZeroKol("0"), true);
+    assert.equal(isZeroKol(""), false);
+    assert.equal(isZeroKol("5"), false);
     assert.equal(stockWarning(0), true);
     assert.equal(stockWarning(-3), true);
     assert.equal(stockWarning(null), true);
@@ -132,13 +132,16 @@ describe("LK server", () => {
     assert.equal((await loadLkDefaults(store, 501, 99)).operatorId, null);
   });
 
-  it("дава плана на изделие без pril и предупреждава за LK без редове", async () => {
+  it("взима количеството от razpad.resurs и предупреждава за LK без редове", async () => {
     const { store } = fakeStore(new Map<string, Row[] | Error>([
-      [ROW_SQL, [{ id: 501, idgnm: 88, vid: "I", pril: null, productPril: 30, nod: "1200", nop: 1, cehId: 20 }]],
+      [ROW_SQL, [{ id: 501, idgnm: 88, resurs: null, nod: "1200", nop: 1, cehId: 20 }]],
       [CHILDREN_SQL, [{ children: 0 }]],
     ]));
     const defaults = await loadLkDefaults(store, 501, null);
-    assert.equal(defaults.kol, 30);
+    assert.equal(defaults.kol, null);
+    assert.match(ROW_SQL, /r\.resurs/);
+    const zero = fakeStore(new Map([[ROW_SQL, [{ id: 501, idgnm: 88, resurs: 0, nod: "1200", nop: 1, cehId: 20 }]]]));
+    assert.equal((await loadLkDefaults(zero.store, 501, null)).kol, 0);
     assert.equal(defaults.eligibleChildren, 0);
     assert.equal(defaults.noLinesWarning, true);
     assert.equal((await loadLkDefaults(fakeStore().store, 501, null)).noLinesWarning, false);
