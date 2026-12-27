@@ -179,6 +179,13 @@ function rangeKeys(rows: GridRow[], anchorKey: string, targetKey: string, kind: 
   return keys;
 }
 
+export function restoredMarks(marks: MarkState, rows: GridRow[]): MarkState {
+  const visible = new Set(rows.map((row) => row.key));
+  const keys = marks.keys.filter((key) => visible.has(marks.kind === "row" ? key : splitCell(key)[0]));
+  if (keys.length === 0) return emptyMarks;
+  return { kind: marks.kind, keys, anchor: marks.anchor && keys.includes(marks.anchor) ? marks.anchor : keys[0]! };
+}
+
 export function splitCell(key: string): [string, GridColumn | null] {
   const cut = key.lastIndexOf(":");
   if (cut < 0) return [key, null];

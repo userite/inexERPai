@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type MouseEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { formatDue, formatPlan, type DetailGroup, type DetailRow, type ProductRow } from "../schedule";
 import type { LkCreated, Operator } from "../lk-create";
 import { loadSession, OperatorLogin } from "./OperatorLogin";
@@ -13,6 +13,8 @@ import {
   lkTargetId,
   markSummary,
   productRows,
+  restoredMarks,
+  splitCell,
   summedRazpadId,
   type GridColumn,
   type GridRow,
@@ -36,7 +38,8 @@ type LkBreakdown = {
   components: ComponentBreakdown[];
 };
 type BreakdownView = { rows: Record<string, LkBreakdown> };
-type MenuState = { x: number; y: number; column: "lk" | "zgp"; label: string; razpadId: number | null };
+type MenuState = { x: number; y: number; column: "lk" | "zgp"; label: string; razpadId: number | null; rowKey: string };
+type RestoreState = { workshop: number | null; marks: MarkState; x: number; y: number; rowKey: string; top: number | null };
 type DialogState = "lk-review" | "zgp-create" | "zgp-review" | null;
 
 export function App() {
@@ -52,6 +55,8 @@ export function App() {
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [lkTarget, setLkTarget] = useState<number | null>(null);
+  const lkRow = useRef("");
+  const restore = useRef<RestoreState | null>(null);
   const [createdLk, setCreatedLk] = useState<LkCreated | null>(null);
   const [operator, setOperator] = useState<Operator | null>(null);
 
@@ -119,6 +124,7 @@ export function App() {
   }, [selected, reloadToken]);
 
   useEffect(() => {
+    if (restore.current && restore.current.workshop !== selected) restore.current = null;
     setMarks(emptyMarks);
     setMenu(null);
     setDialog(null);
@@ -187,6 +193,31 @@ export function App() {
     ];
   }, [shown]);
 
+  const scrollBack = useRef<RestoreState | null>(null);
+  useLayoutEffect(() => {
+    const saved = restore.current;
+    if (!saved || loadingView) return;
+    restore.current = null;
+    if (saved.workshop !== selected || error) return;
+    const next = restoredMarks(saved.marks, gridRows);
+    if (next === emptyMarks) {
+      window.scrollTo(saved.x, saved.y);
+      return;
+    }
+    scrollBack.current = saved;
+    setMarks(next);
+  }, [loadingView, selected, error, gridRows]);
+
+  useLayoutEffect(() => {
+    const saved = scrollBack.current;
+    if (!saved) return;
+    scrollBack.current = null;
+    if (saved.workshop !== selected) return;
+    window.scrollTo(saved.x, saved.y);
+    const cell = document.querySelector(`td[data-row="${saved.rowKey}"]`);
+    if (cell && saved.top != null) window.scrollBy(0, cell.getBoundingClientRect().top - saved.top);
+  }, [selected, marks]);
+
   async function recalculate() {
     setRecalculating(true);
     setError("");
@@ -232,6 +263,7 @@ export function App() {
         column,
         label: `${label} · ${columnLabel(column)}`,
         razpadId,
+        rowKey,
       });
     } else {
       setMenu(null);
@@ -336,7 +368,7 @@ export function App() {
                 role="menuitem"
                 disabled={menu.razpadId == null}
                 aria-describedby={menu.razpadId == null ? "lk-menu-hint" : undefined}
-                onClick={() => { setCreatedLk(null); setLkTarget(menu.razpadId); setMenu(null); }}
+                onClick={() => { lkRow.current = menu.rowKey; setCreatedLk(null); setLkTarget(menu.razpadId); setMenu(null); }}
               >
                 Създай нова LK
               </button>
@@ -366,6 +398,20 @@ export function App() {
           sessionOperator={operator}
           onClose={() => setLkTarget(null)}
           onCreated={(created) => {
+            const rowKey = lkRow.current;
+            const cell = document.querySelector(`td[data-row="${rowKey}"]`);
+            const saved: RestoreState = {
+              workshop: selected,
+              marks: marks.keys.some((key) => splitCell(key)[0] === rowKey || key === rowKey)
+                ? marks
+                : { kind: "cell", keys: [cellKey(rowKey, "lk")], anchor: cellKey(rowKey, "lk") },
+              x: window.scrollX,
+              y: window.scrollY,
+              rowKey,
+              top: cell ? cell.getBoundingClientRect().top : null,
+            };
+            restore.current = saved;
+            setLoadingView(true);
             setLkTarget(null);
             setCreatedLk(created);
             setReloadToken((token) => token + 1);

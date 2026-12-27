@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { applyMark, cellKey, detailRows, filterWorkshop, lkTargetId, productRows, summedRazpadId } from "./grid";
+import { applyMark, cellKey, detailRows, filterWorkshop, lkTargetId, productRows, restoredMarks, summedRazpadId } from "./grid";
 import type { WorkshopView } from "../schedule";
 
 const view: WorkshopView = {
@@ -135,5 +135,17 @@ describe("lkTargetId", () => {
     assert.equal(lkTargetId(view, "s-22"), 22);
     assert.equal(lkTargetId(view, "d-10"), null);
     assert.equal(lkTargetId(view, "d-11"), 30);
+  });
+});
+
+describe("restoredMarks", () => {
+  it("връща маркировката само за видими редове", () => {
+    const rows = productRows(view.products);
+    const key = cellKey("p-1", "lk");
+    const marks = { kind: "cell" as const, keys: [key], anchor: key };
+    assert.deepEqual(restoredMarks(marks, rows), marks);
+    assert.deepEqual(restoredMarks(marks, []), { kind: "cell", keys: [], anchor: null });
+    const row = { kind: "row" as const, keys: ["p-1"], anchor: "p-1" };
+    assert.deepEqual(restoredMarks(row, rows), row);
   });
 });
