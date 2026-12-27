@@ -245,7 +245,6 @@ export function App() {
           <p className="mark">inexERPai</p>
           <h1>План-график</h1>
         </div>
-        <OperatorLogin operator={operator} onChange={setOperator} />
       </header>
       <div className="frame">
         <nav aria-label="Звена">
@@ -279,6 +278,7 @@ export function App() {
             >
               Преизчисли
             </button>
+            <OperatorLogin operator={operator} onChange={setOperator} />
           </div>
         </nav>
         <main>

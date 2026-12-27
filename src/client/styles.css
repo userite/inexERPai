@@ -98,7 +98,8 @@ button.recalc:disabled {
   margin-top: 0.55rem;
 }
 
-.actions .recalc {
+.actions > .recalc,
+.operator-bar > .recalc {
   width: 100%;
   text-align: center;
 }
@@ -391,17 +392,24 @@ button.secondary:disabled {
 
 .operator-bar {
   display: flex;
-  align-items: center;
-  gap: 0.6rem;
+  flex-direction: column;
+  gap: 0.35rem;
 }
 
-.operator-bar .error {
+.operator-bar > .error {
   margin: 0;
 }
 
+.operator-bar > button.secondary {
+  width: 100%;
+  text-align: center;
+}
+
 .operator-name {
+  padding: 0.2rem 0.4rem 0;
   color: #5c3317;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .login-modal {
