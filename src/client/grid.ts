@@ -55,6 +55,24 @@ export function summedRazpadId(row: DetailRow): string {
   return ids.size === 1 ? String(row.sources[0]!.razpadId) : "";
 }
 
+export function lkTargetId(view: { products: ProductRow[]; groups: DetailGroup[] }, rowKey: string): number | null {
+  const [kind, raw] = rowKey.split("-");
+  const id = Number(raw);
+  if (!Number.isInteger(id)) return null;
+  if (kind === "p") return view.products.find((row) => row.izdId === id)?.razpadId ?? null;
+  if (kind === "s") return id;
+  if (kind === "d") {
+    for (const group of view.groups) {
+      const row = group.rows.find((item) => item.idgnm === id);
+      if (row) {
+        const single = summedRazpadId(row);
+        return single ? Number(single) : null;
+      }
+    }
+  }
+  return null;
+}
+
 function productValues(row: ProductRow): string[] {
   return [String(row.razpadId), row.orderNo, row.client, row.name, row.plan, formatDue(row.due), row.lk, row.zgp, row.nal];
 }

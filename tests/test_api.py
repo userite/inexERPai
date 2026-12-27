@@ -104,3 +104,40 @@ def test_recalculate_proxy_without_node_is_unavailable():
         response = client.post("/api/workshops/recalculate")
     assert response.status_code == 503
     assert response.json()["error"]
+
+
+def test_lk_create_catalog_warns_about_erp_write():
+    endpoints = {item["id"]: item for item in client.get("/api/catalog").json()["endpoints"]}
+    defaults = endpoints["schedule-lk-defaults"]
+    assert (defaults["method"], defaults["path"]) == ("GET", "/api/lk/defaults")
+    create = endpoints["schedule-lk-create"]
+    assert (create["method"], create["path"]) == ("POST", "/api/lk")
+    assert "ERP" in create["write_warning"]
+    assert create["body"]["example"]["confirm"] is False
+    assert "detail-write" in client.get("/api-test").text
+    docs = client.get("/docs").text
+    assert "/api/lk/defaults" in docs
+    assert "usp_elprom_LK_ZGP" in docs
+
+
+def test_lk_proxy_forwards_query_and_body():
+    with patch("app.main.httpx.AsyncClient") as client_cls:
+        instance = AsyncMock()
+        instance.request.return_value = httpx.Response(200, json={"razpadId": 501})
+        instance.__aenter__.return_value = instance
+        instance.__aexit__.return_value = False
+        client_cls.return_value = instance
+
+        response = client.get("/api/lk/defaults", params={"razpadId": "501"})
+        assert response.json() == {"razpadId": 501}
+        args, kwargs = instance.request.call_args
+        assert args[0] == "GET" and args[1].endswith("/api/lk/defaults")
+        assert kwargs["params"] == {"razpadId": "501"}
+
+        instance.request.return_value = httpx.Response(201, json={"ok": True, "id": 1, "nod": "2"})
+        response = client.post("/api/lk", json={"razpadId": 501, "confirm": True})
+        assert response.status_code == 201
+        args, kwargs = instance.request.call_args
+        assert args[0] == "POST" and args[1].endswith("/api/lk")
+        assert b'"razpadId"' in kwargs["content"]
+        assert kwargs["headers"]["Content-Type"] == "application/json"

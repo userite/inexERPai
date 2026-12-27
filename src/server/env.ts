@@ -51,6 +51,10 @@ export function loadEnv(file = resolve(process.cwd(), ".env")): SqlEnv {
   return env;
 }
 
+export function optionalEnv(name: string, file = resolve(process.cwd(), ".env")): string {
+  return readValue(name, parseEnvFile(file));
+}
+
 export function publicError(error: unknown, password: string): string {
   const message = error instanceof Error ? error.message : String(error);
   const safe = password ? message.replaceAll(password, "***") : message;

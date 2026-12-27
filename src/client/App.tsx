@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useMemo, useState, type MouseEvent } from "react";
 import { formatDue, formatPlan, type DetailGroup, type DetailRow, type ProductRow } from "../schedule";
+import type { LkCreated } from "../lk-create";
+import { LkCreateDialog } from "./LkCreateDialog";
 import {
   applyMark,
   cellKey,
@@ -7,6 +9,7 @@ import {
   detailRows,
   emptyMarks,
   filterWorkshop,
+  lkTargetId,
   markSummary,
   productRows,
   summedRazpadId,
@@ -32,8 +35,8 @@ type LkBreakdown = {
   components: ComponentBreakdown[];
 };
 type BreakdownView = { rows: Record<string, LkBreakdown> };
-type MenuState = { x: number; y: number; column: "lk" | "zgp"; label: string };
-type DialogState = "lk-create" | "lk-review" | "zgp-create" | "zgp-review" | null;
+type MenuState = { x: number; y: number; column: "lk" | "zgp"; label: string; razpadId: number | null };
+type DialogState = "lk-review" | "zgp-create" | "zgp-review" | null;
 
 export function App() {
   const [workshops, setWorkshops] = useState<Workshop[]>([]);
@@ -47,6 +50,8 @@ export function App() {
   const [query, setQuery] = useState("");
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
+  const [lkTarget, setLkTarget] = useState<number | null>(null);
+  const [createdLk, setCreatedLk] = useState<LkCreated | null>(null);
   const [recalculating, setRecalculating] = useState(false);
   const [showBreakdown, setShowBreakdown] = useState(false);
   const [breakdown, setBreakdown] = useState<BreakdownView | null>(null);
@@ -103,6 +108,7 @@ export function App() {
     setMarks(emptyMarks);
     setMenu(null);
     setDialog(null);
+    setLkTarget(null);
     setBreakdown(null);
   }, [selected, reloadToken]);
 
@@ -203,13 +209,15 @@ export function App() {
     const key = cellKey(rowKey, column);
     setMarks({ kind: "cell", keys: [key], anchor: key });
     if (column === "lk" || column === "zgp") {
-      const width = 196;
-      const height = 108;
+      const razpadId = view ? lkTargetId(view, rowKey) : null;
+      const width = 240;
+      const height = column === "lk" && razpadId == null ? 150 : 108;
       setMenu({
         x: Math.max(8, Math.min(event.clientX, window.innerWidth - width - 8)),
         y: Math.max(8, Math.min(event.clientY, window.innerHeight - height - 8)),
         column,
         label: `${label} · ${columnLabel(column)}`,
+        razpadId,
       });
     } else {
       setMenu(null);
@@ -233,7 +241,7 @@ export function App() {
               key={shop.id}
               type="button"
               aria-current={shop.id === selected ? "true" : undefined}
-              onClick={() => setSelected(shop.id)}
+              onClick={() => { setCreatedLk(null); setSelected(shop.id); }}
             >
               {shop.name}
             </button>
@@ -260,6 +268,11 @@ export function App() {
         </nav>
         <main>
           {error ? <p className="error">{error}</p> : null}
+          {createdLk ? (
+            <p className="lk-success" role="status">
+              Създадена е LK {createdLk.nod} за razpad.id {createdLk.razpadId}.
+            </p>
+          ) : null}
           {current ? <h2>{current.name}</h2> : null}
           {current ? (
             <label className="search">
@@ -301,9 +314,18 @@ export function App() {
           <p>{menu.label}</p>
           {menu.column === "lk" ? (
             <>
-              <button type="button" role="menuitem" onClick={() => { setDialog("lk-create"); setMenu(null); }}>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={menu.razpadId == null}
+                aria-describedby={menu.razpadId == null ? "lk-menu-hint" : undefined}
+                onClick={() => { setCreatedLk(null); setLkTarget(menu.razpadId); setMenu(null); }}
+              >
                 Създай нова LK
               </button>
+              {menu.razpadId == null ? (
+                <p id="lk-menu-hint">Изберете ред на една поръчка под този детайл.</p>
+              ) : null}
               <button type="button" role="menuitem" onClick={() => { setDialog("lk-review"); setMenu(null); }}>
                 Преглед на LK
               </button>
@@ -321,14 +343,24 @@ export function App() {
         </div>
       ) : null}
       {dialog ? <ScheduleDialog dialog={dialog} onClose={() => setDialog(null)} /> : null}
+      {lkTarget != null ? (
+        <LkCreateDialog
+          razpadId={lkTarget}
+          onClose={() => setLkTarget(null)}
+          onCreated={(created) => {
+            setLkTarget(null);
+            setCreatedLk(created);
+            setReloadToken((token) => token + 1);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
 function ScheduleDialog({ dialog, onClose }: { dialog: Exclude<DialogState, null>; onClose: () => void }) {
-  const create = dialog === "lk-create" || dialog === "zgp-create";
+  const create = dialog === "zgp-create";
   const title =
-    dialog === "lk-create" ? "Нова LK" :
     dialog === "lk-review" ? "Преглед на LK" :
     dialog === "zgp-create" ? "Нов отчет ZGP" :
     "Преглед на отчети ZGP";

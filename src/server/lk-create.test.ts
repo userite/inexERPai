@@ -1,0 +1,187 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { createdFromRecordsets, defaultKol, envOperatorId, parseLkCreate, stockWarning } from "../lk-create";
+import {
+  CHECK_CREATED_SQL,
+  CREATE_SQL,
+  LkCreateGate,
+  loadLkDefaults,
+  LOCK_NOD_SQL,
+  LOCK_SQL,
+  MATERIAL_DEFAULT_SQL,
+  MAX_KOL_SQL,
+  OPERATOR_SQL,
+  OPERATORS_SQL,
+  ROW_SQL,
+  TXT_SQL,
+  WAREHOUSE_BY_ID_SQL,
+  WAREHOUSES_SQL,
+  writeLk,
+  type LkStore,
+  type Row,
+  type Session,
+} from "./lk-create";
+
+const body = { razpadId: 501, kol: 12, warehouseMatId: 9, warehouseCehId: 20, operatorId: 7, confirm: true };
+
+function fakeStore(overrides: Map<string, Row[] | Error> = new Map()) {
+  const log: string[] = [];
+  const calls = new Map<string, Record<string, number | null>>();
+  const data = new Map<string, Row[] | Error>([
+    [ROW_SQL, [{ id: 501, idgnm: 88, pril: 2, productPril: 6, nod: "1200", nop: 1, cehId: 20 }]],
+    [MAX_KOL_SQL, [{ nal: 0 }]],
+    [WAREHOUSES_SQL, [{ id: 9, kod: "09", ime: "Материали" }, { id: 20, kod: "20", ime: "Цех" }]],
+    [MATERIAL_DEFAULT_SQL, [{ id: 9, kod: "09", ime: "Материали" }]],
+    [WAREHOUSE_BY_ID_SQL, [{ id: 20, kod: "20", ime: "Цех" }]],
+    [OPERATORS_SQL, [{ id: 7, ime: "Оператор", par: "secret" }]],
+    [OPERATOR_SQL, [{ id: 7 }]],
+    [LOCK_SQL, [{ lockResult: 0 }]],
+    [LOCK_NOD_SQL, [{ nod: 40, lastId: 900 }]],
+    [CREATE_SQL, [{ id: 901, nod: 41 }]],
+    [CHECK_CREATED_SQL, [{ id: 901 }]],
+    [TXT_SQL, []],
+    ...overrides,
+  ]);
+  const session = (prefix: string): Session => ({
+    async query(text, params = {}) {
+      log.push(`${prefix}:${text}`);
+      calls.set(text, params);
+      const rows = data.get(text);
+      if (rows instanceof Error) throw rows;
+      return { recordset: rows ?? [], recordsets: [rows ?? []] };
+    },
+    async batch(text) {
+      log.push(`${prefix}:${text}`);
+    },
+  });
+  const store: LkStore = {
+    read: session("read"),
+    async begin() {
+      log.push("begin");
+      return {
+        ...session("tx"),
+        commit: async () => void log.push("commit"),
+        rollback: async () => void log.push("rollback"),
+      };
+    },
+  };
+  return { store, log, calls };
+}
+
+describe("LK input", () => {
+  it("смята количеството по подразбиране и предупреждението", () => {
+    assert.equal(defaultKol(6, 2), 12);
+    assert.equal(defaultKol(null, 2), null);
+    assert.equal(stockWarning(0), true);
+    assert.equal(stockWarning(-3), true);
+    assert.equal(stockWarning(null), true);
+    assert.equal(stockWarning(5), false);
+  });
+
+  it("иска потвърждение, цяло количество, складове и оператор", () => {
+    assert.throws(() => parseLkCreate({ ...body, confirm: false }, null), /confirm/);
+    assert.throws(() => parseLkCreate({ ...body, kol: 1.5 }, null), /Количество/);
+    assert.throws(() => parseLkCreate({ ...body, kol: 0 }, null), /Количество/);
+    assert.throws(() => parseLkCreate({ ...body, warehouseMatId: null }, null), /Склад Материали/);
+    assert.throws(() => parseLkCreate({ ...body, warehouseCehId: "" }, null), /Цех/);
+    assert.throws(() => parseLkCreate({ ...body, operatorId: null }, null), /Операторът е задължителен/);
+    assert.equal(parseLkCreate({ ...body, operatorId: undefined }, 7).operatorId, 7);
+    assert.equal(envOperatorId(""), null);
+    assert.equal(envOperatorId("7"), 7);
+    assert.throws(() => envOperatorId("abc"), /INEX_LK_OPERATOR_ID/);
+  });
+
+  it("намира id и nod в последния резултат", () => {
+    assert.deepEqual(createdFromRecordsets([[{ other: 1 }], [{ id: 5, nod: 6 }]]), { id: 5, nod: "6" });
+    assert.throws(() => createdFromRecordsets([[{ id: null, nod: 6 }]]), /не върна/);
+    assert.throws(() => createdFromRecordsets([]), /не върна/);
+  });
+});
+
+describe("LK server", () => {
+  it("зарежда подразбиранията само с четене", async () => {
+    const { store, log } = fakeStore();
+    const defaults = await loadLkDefaults(store, 501, 7);
+    assert.equal(defaults.kol, 12);
+    assert.equal(defaults.maxKol, 0);
+    assert.equal(defaults.stockWarning, true);
+    assert.equal(defaults.warehouseMatId, 9);
+    assert.equal(defaults.warehouseCehId, 20);
+    assert.equal(defaults.operatorId, 7);
+    assert.deepEqual(defaults.operators, [{ id: 7, ime: "Оператор" }]);
+    assert.ok(log.every((entry) => entry.startsWith("read:")));
+    assert.equal((await loadLkDefaults(store, 501, null)).operatorId, null);
+    assert.equal((await loadLkDefaults(store, 501, 99)).operatorId, null);
+  });
+
+  it("чете само id и ime на активни оператори с guard", () => {
+    assert.match(OPERATORS_SQL, /SELECT dom\.id, dom\.ime\s+FROM dom/);
+    assert.match(OPERATORS_SQL, /ISNULL\(dom\.\[out\], ''\) <> CHAR\(164\)/);
+    assert.match(OPERATORS_SQL, /EXISTS \(SELECT 1 FROM guard WHERE guard\.idopr = dom\.id\)/);
+    assert.match(WAREHOUSES_SQL, /skl\.sort <> 99/);
+  });
+
+  it("записва в една транзакция с активни тригери и после обновява txt", async () => {
+    const { store, log, calls } = fakeStore();
+    const created = await writeLk(store, parseLkCreate(body, null));
+    assert.deepEqual(created, { ok: true, id: 901, nod: "41", razpadId: 501 });
+    assert.deepEqual(log.slice(log.indexOf("begin")), [
+      "begin",
+      `tx:${LOCK_SQL}`,
+      `tx:${LOCK_NOD_SQL}`,
+      "tx:SET CONTEXT_INFO 0x0",
+      `tx:${CREATE_SQL}`,
+      `tx:${CHECK_CREATED_SQL}`,
+      `tx:${TXT_SQL}`,
+      "commit",
+    ]);
+    assert.deepEqual(calls.get(CREATE_SQL), { idusr: 7, idrazpad: 501, idgnm: 88, idskl_mat: 9, idskl_ceh: 20, kol: 12 });
+    assert.equal(CREATE_SQL, "exec usp_elprom_LK_ZGP 'LK', @idusr, null, @idrazpad, @idgnm, @idskl_mat, @idskl_ceh, @kol, null");
+    assert.match(TXT_SQL, /SET CONTEXT_INFO 0x234;[\s\S]*UPDATE opc[\s\S]*BEGIN CATCH\s+SET CONTEXT_INFO 0x0;\s+THROW;[\s\S]*SET CONTEXT_INFO 0x0;\s*$/);
+  });
+
+  it("отказва липсващ оператор и непознат склад преди запис", async () => {
+    const missing = fakeStore(new Map([[OPERATOR_SQL, []]]));
+    await assert.rejects(writeLk(missing.store, parseLkCreate(body, null)), /Операторът/);
+    assert.ok(!missing.log.includes("begin"));
+    const other = fakeStore();
+    await assert.rejects(writeLk(other.store, parseLkCreate({ ...body, warehouseCehId: 77 }, null)), /Цех/);
+    assert.ok(!other.log.includes("begin"));
+  });
+
+  it("връща транзакцията при грешка и не търси стара LK", async () => {
+    for (const [statement, failure] of [
+      [CREATE_SQL, new Error("приключен период")],
+      [CREATE_SQL, []],
+      [CREATE_SQL, [{ id: 800, nod: 30 }]],
+      [TXT_SQL, new Error("txt")],
+      [LOCK_SQL, [{ lockResult: -1 }]],
+    ] as Array<[string, Row[] | Error]>) {
+      const { store, log } = fakeStore(new Map([[statement, failure]]));
+      await assert.rejects(writeLk(store, parseLkCreate(body, null)));
+      assert.deepEqual(log.slice(-2), ["tx:SET CONTEXT_INFO 0x0", "rollback"]);
+      assert.ok(!log.includes("commit"));
+      assert.ok(!log.some((entry) => /order by id desc/i.test(entry)));
+    }
+  });
+
+  it("спира двоен запис", async () => {
+    const gate = new LkCreateGate();
+    let writes = 0;
+    let release: () => void = () => {};
+    const write = async () => {
+      writes += 1;
+      await new Promise<void>((resolve) => (release = resolve));
+      return { ok: true as const, id: 1, nod: "1", razpadId: 501 };
+    };
+    const input = parseLkCreate({ ...body, requestId: "request-1" }, null);
+    const first = gate.run(input, write);
+    const again = gate.run(input, write);
+    await assert.rejects(gate.run(parseLkCreate(body, null), write), /вече се създава/);
+    await assert.rejects(gate.run({ ...input, kol: 3 }, write), /други данни/);
+    release();
+    assert.deepEqual(await first, await again);
+    assert.deepEqual(await gate.run(input, write), await first);
+    assert.equal(writes, 1);
+  });
+});

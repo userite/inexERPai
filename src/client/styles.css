@@ -306,3 +306,85 @@ tr:last-child td { border-bottom: 0; }
   .frame { grid-template-columns: 1fr; }
   nav { position: static; }
 }
+
+.menu {
+  max-width: 15rem;
+}
+
+.menu button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.lk-modal {
+  max-height: calc(100vh - 2rem);
+  overflow: auto;
+}
+
+.lk-form {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.lk-form label {
+  display: grid;
+  gap: 0.2rem;
+  color: #756454;
+  font-size: 0.86rem;
+}
+
+.lk-form input,
+.lk-form select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #e6d3b8;
+  border-radius: 8px;
+  background: #fff;
+  color: #1c1915;
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.lk-form input[readonly] {
+  background: #f8efe3;
+  color: #756454;
+}
+
+.lk-warning {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #d9a066;
+  border-radius: 8px;
+  background: #fbe6c8;
+  color: #7a3e12;
+}
+
+.lk-success {
+  margin: 0 0 0.8rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 8px;
+  background: #5c3317;
+  color: #f8efe3;
+}
+
+.lk-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+}
+
+.lk-actions .recalc {
+  margin-top: 0;
+}
+
+button.secondary {
+  padding: 0.5rem 0.9rem;
+  border: 1px solid #e6d3b8;
+  background: #f8efe3;
+  color: #5c3317;
+}
+
+button.secondary:disabled {
+  opacity: 0.55;
+}

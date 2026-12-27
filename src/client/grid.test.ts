@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { applyMark, cellKey, detailRows, filterWorkshop, productRows, summedRazpadId } from "./grid";
+import { applyMark, cellKey, detailRows, filterWorkshop, lkTargetId, productRows, summedRazpadId } from "./grid";
 import type { WorkshopView } from "../schedule";
 
 const view: WorkshopView = {
@@ -126,5 +126,14 @@ describe("applyMark", () => {
     const first = applyMark({ kind: "row", keys: [], anchor: null }, rows, { kind: "row", key: "s-22" }, { ctrl: false, shift: false });
     const second = applyMark(first, rows, { kind: "row", key: "s-21" }, { ctrl: false, shift: true });
     assert.deepEqual(second.keys, ["s-22", "s-21"]);
+  });
+});
+
+describe("lkTargetId", () => {
+  it("връща един razpad.id и отказва събран ред с няколко поръчки", () => {
+    assert.equal(lkTargetId(view, "p-1"), 5);
+    assert.equal(lkTargetId(view, "s-22"), 22);
+    assert.equal(lkTargetId(view, "d-10"), null);
+    assert.equal(lkTargetId(view, "d-11"), 30);
   });
 });

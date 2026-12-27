@@ -46,10 +46,22 @@ def _unavailable(payload: dict[str, Any]) -> JSONResponse:
     return JSONResponse(status_code=503, content=payload)
 
 
-async def _proxy_schedule(path: str, method: str = "GET") -> Response:
+async def _proxy_schedule(
+    path: str,
+    method: str = "GET",
+    params: dict[str, str] | None = None,
+    content: bytes | None = None,
+    headers: dict[str, str] | None = None,
+) -> Response:
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
-            upstream = await client.request(method, f"{SCHEDULE_API_URL}{path}")
+            upstream = await client.request(
+                method,
+                f"{SCHEDULE_API_URL}{path}",
+                params=params,
+                content=content,
+                headers=headers,
+            )
     except httpx.RequestError:
         return JSONResponse(
             status_code=503,
@@ -164,6 +176,24 @@ async def api_workshop(workshop_id: int) -> Response:
 @app.post("/api/workshops/recalculate")
 async def api_workshop_recalculate() -> Response:
     return await _proxy_schedule("/api/workshops/recalculate", "POST")
+
+
+@app.get("/api/lk/defaults")
+async def api_lk_defaults(razpadId: str = Query("")) -> Response:
+    return await _proxy_schedule("/api/lk/defaults", params={"razpadId": razpadId})
+
+
+@app.post("/api/lk")
+async def api_lk_create(request: Request) -> Response:
+    content = await request.body()
+    if len(content) > 16_384:
+        return JSONResponse(status_code=413, content={"error": "Заявката е твърде голяма."})
+    return await _proxy_schedule(
+        "/api/lk",
+        "POST",
+        content=content,
+        headers={"Content-Type": request.headers.get("content-type", "")},
+    )
 
 
 @app.get("/", response_class=HTMLResponse)

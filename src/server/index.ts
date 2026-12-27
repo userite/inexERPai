@@ -4,7 +4,9 @@ import { sqlPassword } from "./db";
 import { loadBreakdown } from "./breakdown";
 import { listWorkshops, loadWorkshop } from "./load";
 import { recalculateResurs } from "./recalc";
+import { LkCreateError, positiveInt } from "../lk-create";
 import { LkResursError } from "../lk-resurs";
+import { createLk, lkDefaults } from "./lk-create";
 
 const port = Number(process.env.SCHEDULE_PORT || 3001);
 const host = process.env.SCHEDULE_HOST || "127.0.0.1";
@@ -21,6 +23,15 @@ async function handle(
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     if (req.method === "GET" && url.pathname === "/api/workshops") {
       send(res, 200, await listWorkshops());
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/lk/defaults") {
+      const razpadId = positiveInt(url.searchParams.get("razpadId"), "razpad.id");
+      send(res, 200, await lkDefaults(razpadId));
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/lk") {
+      send(res, 201, await createLk(await readJson(req)));
       return;
     }
     // GET само чете. Записът в razpad.resurs е само POST /api/workshops/recalculate.
@@ -45,8 +56,28 @@ async function handle(
     }
     send(res, 404, { error: "Няма такъв адрес." });
   } catch (error) {
-    const status = error instanceof LkResursError ? 409 : 500;
+    const status = error instanceof LkCreateError ? error.status : error instanceof LkResursError ? 409 : 500;
     send(res, status, { error: publicError(error, sqlPassword()) });
+  }
+}
+
+async function readJson(req: import("node:http").IncomingMessage): Promise<unknown> {
+  const type = req.headers["content-type"] ?? "";
+  if (!type.toLowerCase().startsWith("application/json")) {
+    throw new LkCreateError("Очаква се Content-Type: application/json.", 415);
+  }
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+    size += buffer.length;
+    if (size > 16_384) throw new LkCreateError("Заявката е твърде голяма.", 413);
+    chunks.push(buffer);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString("utf8"));
+  } catch {
+    throw new LkCreateError("Невалиден JSON.");
   }
 }
 

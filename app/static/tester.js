@@ -72,6 +72,9 @@ function selectEndpoint(id) {
   const unavailable = document.getElementById("detail-unavailable");
   unavailable.hidden = !ep.unavailable_reason;
   unavailable.textContent = ep.unavailable_reason || "";
+  const write = document.getElementById("detail-write");
+  write.hidden = !ep.write_warning;
+  write.textContent = ep.write_warning || "";
 
   const paramFields = document.getElementById("param-fields");
   paramFields.innerHTML = "";
@@ -121,6 +124,10 @@ async function send(ep, { allowUnavailable }) {
     options.headers["Content-Type"] = "application/json";
     options.body = document.getElementById("body-json").value;
   }
+  if (ep.write_warning && !window.confirm(`${ep.write_warning}\n\nДа се изпрати ли заявката?`)) {
+    showResult("Заявката е отказана. Нищо не е записано.");
+    return;
+  }
   const response = await fetch(url, options);
   const text = await response.text();
   let pretty = text;
@@ -130,10 +137,15 @@ async function send(ep, { allowUnavailable }) {
 
 document.getElementById("run-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  const button = document.getElementById("run-btn");
+  if (button.disabled) return;
+  button.disabled = true;
   try {
     await send(state.selected, { allowUnavailable: false });
   } catch (err) {
     showResult(String(err.message || err));
+  } finally {
+    button.disabled = !(state.selected && state.selected.available);
   }
 });
 
@@ -154,6 +166,12 @@ document.getElementById("custom-form").addEventListener("submit", async (event) 
   if (method !== "GET" && body) {
     options.headers["Content-Type"] = "application/json";
     options.body = body;
+  }
+  const target = new URL(path, window.location.origin).pathname.replace(/\/+$/, "");
+  const known = state.catalog && state.catalog.endpoints.find((ep) => ep.write_warning && ep.method === method && ep.path === target);
+  if (known && !window.confirm(`${known.write_warning}\n\nДа се изпрати ли заявката?`)) {
+    showResult("Заявката е отказана. Нищо не е записано.");
+    return;
   }
   const response = await fetch(path, options);
   const text = await response.text();
