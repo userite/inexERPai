@@ -9,6 +9,7 @@ import {
   filterWorkshop,
   markSummary,
   productRows,
+  summedRazpadId,
   type GridColumn,
   type GridRow,
   type MarkState,
@@ -151,6 +152,13 @@ export function App() {
   const current = workshops.find((shop) => shop.id === selected);
   const busy = loadingList || loadingView || recalculating || loadingBreakdown;
   const shown = useMemo(() => (view ? filterWorkshop(view, query) : null), [view, query]);
+  const summedIds = useMemo(() => {
+    const ids = new Map<number, string>();
+    for (const group of view?.groups ?? []) {
+      for (const row of group.rows) ids.set(row.idgnm, summedRazpadId(row));
+    }
+    return ids;
+  }, [view]);
   const gridRows = useMemo(() => {
     if (!shown) return [];
     return [
@@ -272,6 +280,7 @@ export function App() {
           {shown && !loadingView ? (
             <Schedule
               view={shown}
+              summedIds={summedIds}
               query={query}
               marks={marks}
               breakdown={showBreakdown ? breakdown : null}
@@ -357,6 +366,7 @@ function ScheduleDialog({ dialog, onClose }: { dialog: Exclude<DialogState, null
 
 function Schedule({
   view,
+  summedIds,
   query,
   marks,
   breakdown,
@@ -365,6 +375,7 @@ function Schedule({
   onCellMenu,
 }: {
   view: View;
+  summedIds: Map<number, string>;
   query: string;
   marks: MarkState;
   breakdown: BreakdownView | null;
@@ -383,6 +394,7 @@ function Schedule({
           <table>
             <thead>
               <tr>
+                <th className="razpad">razpad.id</th>
                 <th>Поръчка</th>
                 <th>Клиент</th>
                 <th>Изделие</th>
@@ -400,6 +412,9 @@ function Schedule({
                 return (
                   <Fragment key={row.izdId}>
                     <tr className={rowClass(marks, key)}>
+                      <GridCell rowKey={key} column="razpad" label={label} marks={marks} className="razpad" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                        {String(row.razpadId)}
+                      </GridCell>
                       <GridCell rowKey={key} column="order" label={label} marks={marks} onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
                         {row.orderNo}
                       </GridCell>
@@ -427,7 +442,7 @@ function Schedule({
                     </tr>
                     {breakdown || loadingBreakdown ? (
                       <BreakdownRow
-                        columns={8}
+                        columns={9}
                         breakdown={breakdown?.rows[String(row.razpadId)]}
                         loading={loadingBreakdown}
                       />
@@ -444,6 +459,7 @@ function Schedule({
           {group.name ? <h3>{group.name}</h3> : null}
           <table className="details">
             <colgroup>
+              <col className="col-razpad" />
               <col className="col-name" />
               <col className="col-client" />
               <col className="col-product" />
@@ -455,6 +471,7 @@ function Schedule({
             </colgroup>
             <thead>
               <tr>
+                <th className="razpad">razpad.id</th>
                 <th>Детайл</th>
                 <th>Клиент</th>
                 <th>Изделие</th>
@@ -470,6 +487,7 @@ function Schedule({
                 <DetailRows
                   key={row.idgnm}
                   row={row}
+                  razpadId={summedIds.get(row.idgnm) ?? ""}
                   marks={marks}
                   rowKey={`d-${row.idgnm}`}
                   breakdown={breakdown}
@@ -488,6 +506,7 @@ function Schedule({
 
 function DetailRows({
   row,
+  razpadId,
   rowKey,
   marks,
   breakdown,
@@ -496,6 +515,7 @@ function DetailRows({
   onCellMenu,
 }: {
   row: DetailRow;
+  razpadId: string;
   rowKey: string;
   marks: MarkState;
   breakdown: BreakdownView | null;
@@ -506,6 +526,9 @@ function DetailRows({
   return (
     <>
       <tr className={`${rowClass(marks, rowKey)} sum`.trim()}>
+        <GridCell rowKey={rowKey} column="razpad" label={row.name} marks={marks} className="razpad" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+          {razpadId}
+        </GridCell>
         <GridCell
           rowKey={rowKey}
           column="detail"
@@ -539,7 +562,10 @@ function DetailRows({
         return (
           <Fragment key={source.razpadId}>
             <tr className={`${rowClass(marks, key)} source`.trim()}>
-              <GridCell rowKey={key} column="detail" label={label} marks={marks} onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+              <GridCell rowKey={key} column="razpad" label={label} marks={marks} className="razpad" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
+                {String(source.razpadId)}
+              </GridCell>
+              <GridCell rowKey={key} column="detail" label={label} marks={marks} className="source-order" onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
                 {source.orderNo}
               </GridCell>
               <GridCell rowKey={key} column="client" label={label} marks={marks} onMarkCell={onMarkCell} onCellMenu={onCellMenu}>
@@ -566,7 +592,7 @@ function DetailRows({
             </tr>
             {breakdown || loadingBreakdown ? (
               <BreakdownRow
-                columns={8}
+                columns={9}
                 breakdown={breakdown?.rows[String(source.razpadId)]}
                 loading={loadingBreakdown}
               />

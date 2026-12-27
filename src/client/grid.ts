@@ -1,7 +1,7 @@
 import { formatDue, type DetailGroup, type DetailRow, type ProductRow, type WorkshopView } from "../schedule";
 
-export const DETAIL_COLUMNS = ["detail", "client", "product", "due", "plan", "lk", "zgp", "nal"] as const;
-export const PRODUCT_COLUMNS = ["order", "client", "product", "plan", "due", "lk", "zgp", "nal"] as const;
+export const DETAIL_COLUMNS = ["razpad", "detail", "client", "product", "due", "plan", "lk", "zgp", "nal"] as const;
+export const PRODUCT_COLUMNS = ["razpad", "order", "client", "product", "plan", "due", "lk", "zgp", "nal"] as const;
 
 export type DetailColumn = (typeof DETAIL_COLUMNS)[number];
 export type ProductColumn = (typeof PRODUCT_COLUMNS)[number];
@@ -24,6 +24,7 @@ export type MarkState = {
 export const emptyMarks: MarkState = { kind: "cell", keys: [], anchor: null };
 
 const columnNames: Record<GridColumn, string> = {
+  razpad: "razpad.id",
   detail: "Детайл",
   order: "Поръчка",
   client: "Клиент",
@@ -49,16 +50,31 @@ export function matchesQuery(query: string, values: string[]): boolean {
   return values.some((value) => value.toLocaleLowerCase("bg").includes(needle));
 }
 
+export function summedRazpadId(row: DetailRow): string {
+  const ids = new Set(row.sources.map((source) => source.razpadId));
+  return ids.size === 1 ? String(row.sources[0]!.razpadId) : "";
+}
+
 function productValues(row: ProductRow): string[] {
-  return [row.orderNo, row.client, row.name, row.plan, formatDue(row.due), row.lk, row.zgp, row.nal];
+  return [String(row.razpadId), row.orderNo, row.client, row.name, row.plan, formatDue(row.due), row.lk, row.zgp, row.nal];
 }
 
 function detailValues(row: DetailRow): string[] {
-  return [row.name, formatDue(row.due), row.plan, row.lk, row.zgp, row.nal];
+  return [summedRazpadId(row), row.name, formatDue(row.due), row.plan, row.lk, row.zgp, row.nal];
 }
 
 function orderValues(source: DetailRow["sources"][number]): string[] {
-  return [source.orderNo, source.client, source.product, formatDue(source.due), source.plan, source.lk, source.zgp, source.nal];
+  return [
+    String(source.razpadId),
+    source.orderNo,
+    source.client,
+    source.product,
+    formatDue(source.due),
+    source.plan,
+    source.lk,
+    source.zgp,
+    source.nal,
+  ];
 }
 
 export function filterWorkshop(view: WorkshopView, query: string): WorkshopView {
@@ -96,7 +112,7 @@ export function detailRows(group: DetailGroup, index: number): GridRow[] {
       table,
       kind: "detail" as const,
       label: row.name,
-      columns: ["detail", "due", "plan", "lk", "zgp", "nal"] as const,
+      columns: ["razpad", "detail", "due", "plan", "lk", "zgp", "nal"] as const,
     },
     ...row.sources.map((source) => ({
       key: `s-${source.razpadId}`,

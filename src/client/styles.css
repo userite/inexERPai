@@ -153,6 +153,7 @@ table.details {
   table-layout: fixed;
 }
 
+.col-razpad { width: 5.8rem; }
 .col-name { width: 16%; }
 .col-client { width: 16%; }
 .col-product { width: 22%; }
@@ -263,11 +264,21 @@ tbody tr.source td {
   padding-bottom: 0.08rem;
 }
 
-tbody tr.source td:first-child {
+tbody tr.source td.source-order {
   padding-left: 1.15rem;
 }
 
-tbody tr.source.selected td {
+.razpad {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+table:not(.details) .razpad {
+  width: 5.8rem;
+}
+
+tbody tr.source.selected td,
+tbody tr.source td.marked {
   background: #5c3317;
   color: #f8efe3;
 }

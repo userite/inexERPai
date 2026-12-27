@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { applyMark, cellKey, detailRows, filterWorkshop, productRows } from "./grid";
+import { applyMark, cellKey, detailRows, filterWorkshop, productRows, summedRazpadId } from "./grid";
 import type { WorkshopView } from "../schedule";
 
 const view: WorkshopView = {
@@ -95,6 +95,21 @@ describe("filterWorkshop", () => {
     const next = filterWorkshop(view, "Ротор");
     assert.deepEqual(next.groups[0]?.rows[0]?.sources.map((source) => source.orderNo), ["100.1", "100.2"]);
     assert.equal(next.groups[0]?.rows.some((row) => row.name === "Вал"), false);
+  });
+
+  it("намира ред по razpad.id", () => {
+    const order = filterWorkshop(view, "22");
+    assert.deepEqual(order.groups[0]?.rows[0]?.sources.map((source) => source.razpadId), [22]);
+    const product = filterWorkshop({ ...view, products: [{ ...view.products[0]!, razpadId: 777 }] }, "777");
+    assert.deepEqual(product.products.map((row) => row.razpadId), [777]);
+  });
+});
+
+describe("summedRazpadId", () => {
+  it("показва razpad.id на събрания ред само при една поръчка", () => {
+    const [several, single] = view.groups[0]!.rows;
+    assert.equal(summedRazpadId(several!), "");
+    assert.equal(summedRazpadId(single!), "30");
   });
 });
 
