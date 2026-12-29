@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>inexERPai — документация на API</title>
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="top">
+    <div>
+      <p class="eyebrow">inexERPai</p>
+      <h1>Документация на API</h1>
+      <p class="lead">Същият каталог като тестера. Нов договор се появява тук след запис в каталога.</p>
+    </div>
+    <nav>
+      <a href="/api-test">Тестер</a>
+      <a href="/docs" class="active">Документация</a>
+      <a href="/schedule/">План-график</a>
+      <a href="/swagger">Swagger</a>
+    </nav>
+  </header>
+
+  <section class="banner warn-banner">
+    SQL Server и <code>f_nal</code> не са свързани. Живите ERP извиквания са недостъпни.
+    Услугата не връща измислена наличност.
+  </section>
+
+  <main class="docs">
+    <section class="panel">
+      <h2>Как се вика</h2>
+      <p>База при локален старт: <code>http://127.0.0.1:8000</code>. Отговорите са JSON, UTF-8.</p>
+      <p>Машинен каталог: <code>GET /api/catalog</code>. Тестер: <a href="/api-test">/api-test</a>.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Как се добавя endpoint</h2>
+      <ol>
+        <li>Имплементирай маршрута във FastAPI.</li>
+        <li>Добави един запис в <code>app/catalog.py</code>.</li>
+        <li>Презареди тестера и документацията. Полетата се рисуват от каталога.</li>
+      </ol>
+    </section>
+
+    {% for group in catalog.groups %}
+    <section class="panel">
+      <h2>{{ group.title }}</h2>
+      {% for ep in catalog.endpoints if ep.group == group.id %}
+      <article class="doc-ep" id="{{ ep.id }}">
+        <h3>{{ ep.title }}</h3>
+        <p><code>{{ ep.method }} {{ ep.path }}</code>
+          {% if ep.available %}
+            <span class="pill ok">наличен</span>
+          {% else %}
+            <span class="pill off">недостъпен на живо</span>
+          {% endif %}
+        </p>
+        <p>{{ ep.summary }}</p>
+        {% if ep.unavailable_reason %}
+        <p class="warn">{{ ep.unavailable_reason }}</p>
+        {% endif %}
+        {% if ep.params %}
+        <h4>Параметри</h4>
+        <ul>
+          {% for p in ep.params %}
+          <li><code>{{ p.name }}</code> ({{ p.in }}{% if p.required %}, задължителен{% endif %}) — {{ p.description }}</li>
+          {% endfor %}
+        </ul>
+        {% endif %}
+        {% if ep.body %}
+        <h4>Тяло</h4>
+        <p>{{ ep.body.content_type }}</p>
+        <ul>
+          {% for f in ep.body.fields %}
+          <li><code>{{ f.name }}</code> — {{ f.description }}</li>
+          {% endfor %}
+        </ul>
+        <pre>{{ ep.body.example | tojson(indent=2) }}</pre>
+        {% endif %}
+      </article>
+      {% endfor %}
+    </section>
+    {% endfor %}
+
+    <section class="panel">
+      <h2>Преизчисли на план-графика</h2>
+      <p><code>POST /api/workshops/recalculate</code> записва в <code>razpad.resurs</code> целите бройки, които още могат да получат LK. Следващо натискане презаписва същата колона с текущата стойност. Записът е в една връзка и една транзакция: <code>SET CONTEXT_INFO 0x234</code>, <code>UPDATE razpad SET resurs</code>, <code>SET CONTEXT_INFO 0x0</code>. Тригерът на <code>razpad</code> се пропуска само при това преизчисление.</p>
+      <ul>
+        <li>Вече генерирано LK: <code>SUM(opc.dvikol)</code> при <code>opc.vid = '&gt;'</code>, по <code>opc.idrazpad</code>.</li>
+        <li>План: изделие <code>pro_izd.pril</code>; детайл <code>pro_izd.pril * razpad.spril</code>.</li>
+        <li>От плана се вади вече генерираното LK.</li>
+        <li>Компоненти са преките деца <code>razpad.idfat</code>. Наличността е <code>dbo.f_nal(idgnm)</code>.</li>
+        <li>От всеки компонент се вземат целите бройки родител: наличност, разделена на <code>razpad.pril</code>, надолу до цяло. Записва се минимумът, но не повече от остатъка до плана.</li>
+        <li>Компонент без положително <code>razpad.pril</code> се пропуска. Некоректният ред не участва в сметката и не спира преизчислението.</li>
+        <li>Колоната LK показва например <code>35 + 6</code>: 35 е генерираното LK, 6 е <code>razpad.resurs</code>.</li>
+        <li>Ако колона или наличност на компонент не може да се прочете, записът спира и не се пишат измислени числа.</li>
+        <li>Отварянето на страницата, смяната на звено и презареждането след бутона само четат графика. Те не пишат <code>razpad.resurs</code>.</li>
+        <li>Под събрания детайл редът на поръчката е в същата таблица. Колоните Срок, План, LK, ZGP и Наличност съвпадат с тези на събрания ред. Редът на поръчката показва и номер, клиент и изделие.</li>
+        <li>Срокът на графика е <code>pro_por.dat2</code>.</li>
+        <li><code>GET /api/workshops/{id}/breakdown</code> само показва сметката: план, вече генерирано LK, остатък и за всеки компонент idgnm, pril, <code>dbo.f_nal</code> и целите бройки. Не пише <code>razpad.resurs</code>. Бутонът на графика само показва или скрива тази разбивка.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Създаване на LK от план-графика</h2>
+      <p><code>GET /api/lk/defaults?razpadId=</code> само чете стойностите за диалога. <code>POST /api/lk</code> записва истинска LK в ERP.</p>
+      <ul>
+        <li>Една LK е за един <code>razpad.id</code>. Сървърът сам чете <code>razpad.idgnm</code> и стойностите по подразбиране.</li>
+        <li>Количеството по подразбиране е +LK на реда, <code>razpad.resurs</code>. Ако е празно, първо се натиска <strong>Преизчисли</strong>. С количество 0 не може да се създаде LK. Записва се само положително цяло число.</li>
+        <li>Max количество е +LK на реда: записаното <code>razpad.resurs</code> или същата сметка по преките деца, ако още не е записано. При 0 има предупреждение, че в момента не е възможно LK. Ако няма подходящи деца, има предупреждение, че LK ще е без редове.</li>
+        <li>Склад Материали по подразбиране е <code>skl.kod = '09'</code>, а Цех е <code>lis.idskl</code> на <code>razpad.idzve</code>. Списъкът е <code>skl</code> с <code>vko = 'skl'</code>, <code>isnull(out,'') &lt;&gt; char(164)</code> и <code>sort &lt;&gt; 99</code>.</li>
+        <li>Операторите са активни <code>dom</code> записи с ред в <code>guard</code>. Четат се само <code>dom.id</code> и <code>dom.ime</code>. Операторът е задължителен и се проверява преди запис. Браузърът помни последния избран оператор. Ако няма запомнен, се ползва <code>INEX_LK_OPERATOR_ID</code>.</li>
+        <li>Записът иска <code>confirm: true</code>. В една транзакция се изпълнява <code>usp_elprom_LK_ZGP 'LK'</code> с активни тригери, след което <code>opc.txt</code> се допълва под <code>context_info 0x234</code>.</li>
+        <li>Грешка от процедурата връща транзакцията. Приключен период се връща като 409. Отговорът съдържа <code>id</code> и <code>nod</code> на новата LK. След записа <code>razpad.resurs</code> се преизчислява само за същия ред и се връща като <code>resurs</code>.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Вход на оператор</h2>
+      <ul>
+        <li><code>GET /api/auth/operators</code> връща <code>id</code> и <code>ime</code> на активните оператори с ред в <code>guard</code>.</li>
+        <li><code>POST /api/auth/login</code> приема <code>operatorId</code> и <code>password</code>. Паролата се сравнява с изрязаното <code>dom.prl</code> и никога не се връща.</li>
+        <li>Сесията е подписана HttpOnly бисквитка за 12 часа. Ключът е <code>INEX_SESSION_SECRET</code>. Ако липсва, при старт се генерира временен ключ.</li>
+        <li>След 5 неуспешни опита за един оператор или 20 от един адрес входът се спира за до 15 минути.</li>
+        <li><code>GET /api/auth/session</code> показва влезлия оператор, а <code>POST /api/auth/logout</code> го изписва.</li>
+        <li>При вход <code>POST /api/lk</code> ползва оператора от сесията. Без вход остава изборът на оператор в диалога.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>Създаване на ZGP от план-графика</h2>
+      <p><code>GET /api/zgp/defaults?razpadId=</code> само чете стойностите за диалога. <code>POST /api/zgp</code> записва истински ZGP в ERP.</p>
+      <ul>
+        <li>Един ZGP е за един <code>razpad.id</code>. Сървърът сам чете <code>razpad.idgnm</code>.</li>
+        <li>Количеството и Max количество са показаното генерирано LK минус показаното ZGP на реда, не под 0. Ако остатъкът е 0, не може да се продължи, докато не се въведе положително количество.</li>
+        <li>Склад ГП е <code>1000000025</code> СКЛАД ГП-ПЛОВДИВ само за ред с <code>vid I</code>. Иначе операторът го избира. RSR цех започва празен и е задължителен.</li>
+        <li>Предупрежденията за липсващо LK, липсващо LK на <code>nopc</code> 1.2 или 3 и липса на наличност се показват. Проверката за 1.2 и 3 е само за избрания ред и преките му деца.</li>
+        <li>Записът иска <code>confirm: true</code>. В една транзакция се изпълнява <code>usp_elprom_LK_ZGP 'ZGP'</code>. <code>plan_grafik.godni</code> не се обновява.</li>
+        <li>Новият документ се чете по <code>opc.id</code>, по-голямо от последното преди извикването. След записа <code>razpad.resurs</code> се преизчислява само за същия ред.</li>
+      </ul>
+    </section>
+
+    <section class="panel">
+      <h2>LK вариант 1</h2>
+      <ul>
+        <li>Само неосигурени поръчки със статус <code>start</code>.</li>
+        <li>Подреждане по падеж.</li>
+        <li>Само цели изделия или само детайли; количествата са цели единици.</li>
+        <li>LK се показва като вече генерирани плюс още колко могат да се пуснат, например <code>29 + 5</code>.</li>
+        <li>Липсите се показват по доставчик. Потвърждава ги човек. Автоматичен запис няма.</li>
+      </ul>
+      <p>Самото смятане е в кода и се проверява с тестове върху изрично подадени данни. Живият пуск не ползва примерни складови числа.</p>
+    </section>
+
+    <section class="panel">
+      <h2>Предвиден пуск</h2>
+      <p>Преизчислението е предвидено периодично или след сигнал от поръчка или склад. Таймерът и живият сигнал не са пуснати, защото изискват ERP база, която липсва. Виж <code>GET /api/erp/lk/schedule</code>.</p>
+    </section>
+  </main>
+</body>
+</html>
