@@ -120,6 +120,43 @@ def test_lk_create_catalog_warns_about_erp_write():
     assert "usp_elprom_LK_ZGP" in docs
 
 
+def test_zgp_create_catalog_warns_about_erp_write():
+    endpoints = {item["id"]: item for item in client.get("/api/catalog").json()["endpoints"]}
+    defaults = endpoints["schedule-zgp-defaults"]
+    assert (defaults["method"], defaults["path"]) == ("GET", "/api/zgp/defaults")
+    create = endpoints["schedule-zgp-create"]
+    assert (create["method"], create["path"]) == ("POST", "/api/zgp")
+    assert "ERP" in create["write_warning"]
+    assert create["body"]["example"]["confirm"] is False
+    assert "plan_grafik.godni" in create["write_warning"]
+    docs = client.get("/docs").text
+    assert "/api/zgp/defaults" in docs
+    assert "usp_elprom_LK_ZGP 'ZGP'" in docs
+
+
+def test_zgp_proxy_forwards_query_and_body():
+    with patch("app.main.httpx.AsyncClient") as client_cls:
+        instance = AsyncMock()
+        instance.request.return_value = httpx.Response(200, json={"razpadId": 501})
+        instance.__aenter__.return_value = instance
+        instance.__aexit__.return_value = False
+        client_cls.return_value = instance
+
+        response = client.get("/api/zgp/defaults", params={"razpadId": "501"})
+        assert response.json() == {"razpadId": 501}
+        args, kwargs = instance.request.call_args
+        assert args[0] == "GET" and args[1].endswith("/api/zgp/defaults")
+        assert kwargs["params"] == {"razpadId": "501"}
+
+        instance.request.return_value = httpx.Response(201, json={"ok": True, "id": 1, "nod": "2"})
+        response = client.post("/api/zgp", json={"razpadId": 501, "confirm": True})
+        assert response.status_code == 201
+        args, kwargs = instance.request.call_args
+        assert args[0] == "POST" and args[1].endswith("/api/zgp")
+        assert b'"razpadId"' in kwargs["content"]
+        assert kwargs["headers"]["Content-Type"] == "application/json"
+
+
 def test_lk_proxy_forwards_query_and_body():
     with patch("app.main.httpx.AsyncClient") as client_cls:
         instance = AsyncMock()
@@ -166,7 +203,7 @@ def test_auth_catalog_and_cookie_proxy():
         assert response.headers["set-cookie"] == "inex_session=abc; HttpOnly; Path=/"
         assert instance.request.call_args.kwargs["headers"]["X-Forwarded-For"]
 
-        for method, path in (("get", "/api/auth/session"), ("post", "/api/auth/logout"), ("post", "/api/lk")):
+        for method, path in (("get", "/api/auth/session"), ("post", "/api/auth/logout"), ("post", "/api/lk"), ("post", "/api/zgp")):
             client.cookies.clear()
             getattr(client, method)(path, headers={"cookie": "inex_session=abc"})
             args, kwargs = instance.request.call_args

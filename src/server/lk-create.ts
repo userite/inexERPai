@@ -381,7 +381,7 @@ function session(make: () => sql.Request): Session {
   };
 }
 
-async function sqlStore(): Promise<LkStore> {
+export async function sqlStore(): Promise<LkStore> {
   const pool = await connection();
   return {
     read: session(() => pool.request()),
@@ -408,7 +408,7 @@ async function sqlStore(): Promise<LkStore> {
 
 let writerQueue: Promise<unknown> = Promise.resolve();
 
-function oneWriter<T>(task: () => Promise<T>): Promise<T> {
+export function oneWriter<T>(task: () => Promise<T>): Promise<T> {
   const next = writerQueue.then(task, task);
   writerQueue = next.catch(() => undefined);
   return next;

@@ -7,6 +7,7 @@ import { recalculateResurs } from "./recalc";
 import { LkCreateError, positiveInt } from "../lk-create";
 import { LkResursError } from "../lk-resurs";
 import { createLk, lkDefaults } from "./lk-create";
+import { createZgp, zgpDefaults } from "./zgp-create";
 import { clearedCookie, createAuthService, sessionCookie } from "./auth";
 
 const auth = createAuthService();
@@ -36,6 +37,16 @@ async function handle(
     if (req.method === "POST" && url.pathname === "/api/lk") {
       const body = await readJson(req);
       send(res, 201, await createLk(body, auth.sessionOperatorId(req.headers.cookie)));
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/api/zgp/defaults") {
+      const razpadId = positiveInt(url.searchParams.get("razpadId"), "razpad.id");
+      send(res, 200, await zgpDefaults(razpadId));
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/zgp") {
+      const body = await readJson(req);
+      send(res, 201, await createZgp(body, auth.sessionOperatorId(req.headers.cookie)));
       return;
     }
     if (req.method === "GET" && url.pathname === "/api/auth/operators") {

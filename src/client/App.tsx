@@ -1,8 +1,10 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { formatDue, formatPlan, type DetailGroup, type DetailRow, type ProductRow } from "../schedule";
 import type { LkCreated, Operator } from "../lk-create";
+import type { ZgpCreated } from "../zgp-create";
 import { loadSession, OperatorLogin } from "./OperatorLogin";
 import { LkCreateDialog } from "./LkCreateDialog";
+import { ZgpCreateDialog } from "./ZgpCreateDialog";
 import {
   applyMark,
   cellKey,
@@ -40,7 +42,7 @@ type LkBreakdown = {
 type BreakdownView = { rows: Record<string, LkBreakdown> };
 type MenuState = { x: number; y: number; column: "lk" | "zgp"; label: string; razpadId: number | null; rowKey: string };
 type RestoreState = { workshop: number | null; marks: MarkState; x: number; y: number; rowKey: string; top: number | null };
-type DialogState = "lk-review" | "zgp-create" | "zgp-review" | null;
+type DialogState = "lk-review" | "zgp-review" | null;
 
 export function App() {
   const [workshops, setWorkshops] = useState<Workshop[]>([]);
@@ -55,9 +57,11 @@ export function App() {
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [dialog, setDialog] = useState<DialogState>(null);
   const [lkTarget, setLkTarget] = useState<number | null>(null);
+  const [zgpTarget, setZgpTarget] = useState<number | null>(null);
   const lkRow = useRef("");
   const restore = useRef<RestoreState | null>(null);
   const [createdLk, setCreatedLk] = useState<LkCreated | null>(null);
+  const [createdZgp, setCreatedZgp] = useState<ZgpCreated | null>(null);
   const [toastTop, setToastTop] = useState(false);
   const [operator, setOperator] = useState<Operator | null>(null);
 
@@ -130,6 +134,7 @@ export function App() {
     setMenu(null);
     setDialog(null);
     setLkTarget(null);
+    setZgpTarget(null);
     setBreakdown(null);
   }, [selected, reloadToken]);
 
@@ -257,7 +262,7 @@ export function App() {
     if (column === "lk" || column === "zgp") {
       const razpadId = view ? lkTargetId(view, rowKey) : null;
       const width = 240;
-      const height = column === "lk" && razpadId == null ? 150 : 108;
+      const height = razpadId == null ? 150 : 108;
       setMenu({
         x: Math.max(8, Math.min(event.clientX, window.innerWidth - width - 8)),
         y: Math.max(8, Math.min(event.clientY, window.innerHeight - height - 8)),
@@ -288,7 +293,7 @@ export function App() {
               key={shop.id}
               type="button"
               aria-current={shop.id === selected ? "true" : undefined}
-              onClick={() => { setCreatedLk(null); setSelected(shop.id); }}
+              onClick={() => { setCreatedLk(null); setCreatedZgp(null); setSelected(shop.id); }}
             >
               {shop.name}
             </button>
@@ -324,6 +329,16 @@ export function App() {
                 {createdLk.resursError ? ` +LK не е преизчислено: ${createdLk.resursError} Натиснете Преизчисли.` : ""}
               </span>
               <button type="button" aria-label="Затвори съобщението" onClick={() => setCreatedLk(null)}>×</button>
+            </div>
+          ) : null}
+          {createdZgp ? (
+            <div className={toastTop ? "lk-success top" : "lk-success"} role="status">
+              <span>
+                Създаден е ZGP {createdZgp.nod} за razpad.id {createdZgp.razpadId}.
+                {createdZgp.resurs != null ? ` Ново +LK: ${formatPlan(createdZgp.resurs)}.` : ""}
+                {createdZgp.resursError ? ` +LK не е преизчислено: ${createdZgp.resursError} Натиснете Преизчисли.` : ""}
+              </span>
+              <button type="button" aria-label="Затвори съобщението" onClick={() => setCreatedZgp(null)}>×</button>
             </div>
           ) : null}
           {current ? <h2>{current.name}</h2> : null}
@@ -372,7 +387,7 @@ export function App() {
                 role="menuitem"
                 disabled={menu.razpadId == null}
                 aria-describedby={menu.razpadId == null ? "lk-menu-hint" : undefined}
-                onClick={() => { lkRow.current = menu.rowKey; setCreatedLk(null); setLkTarget(menu.razpadId); setMenu(null); }}
+                onClick={() => { lkRow.current = menu.rowKey; setCreatedLk(null); setCreatedZgp(null); setLkTarget(menu.razpadId); setMenu(null); }}
               >
                 Създай нова LK
               </button>
@@ -385,9 +400,18 @@ export function App() {
             </>
           ) : (
             <>
-              <button type="button" role="menuitem" onClick={() => { setDialog("zgp-create"); setMenu(null); }}>
+              <button
+                type="button"
+                role="menuitem"
+                disabled={menu.razpadId == null}
+                aria-describedby={menu.razpadId == null ? "zgp-menu-hint" : undefined}
+                onClick={() => { lkRow.current = menu.rowKey; setCreatedLk(null); setCreatedZgp(null); setZgpTarget(menu.razpadId); setMenu(null); }}
+              >
                 Нов отчет
               </button>
+              {menu.razpadId == null ? (
+                <p id="zgp-menu-hint">Изберете ред на една поръчка под този детайл.</p>
+              ) : null}
               <button type="button" role="menuitem" onClick={() => { setDialog("zgp-review"); setMenu(null); }}>
                 Преглед на отчети
               </button>
@@ -423,16 +447,38 @@ export function App() {
           }}
         />
       ) : null}
+      {zgpTarget != null ? (
+        <ZgpCreateDialog
+          razpadId={zgpTarget}
+          sessionOperator={operator}
+          onClose={() => setZgpTarget(null)}
+          onCreated={(created) => {
+            const rowKey = lkRow.current;
+            const cell = document.querySelector(`td[data-row="${rowKey}"]`);
+            const zgpCell = cellKey(rowKey, "zgp");
+            const saved: RestoreState = {
+              workshop: selected,
+              marks: { kind: "cell", keys: [zgpCell], anchor: zgpCell },
+              x: window.scrollX,
+              y: window.scrollY,
+              rowKey,
+              top: cell ? cell.getBoundingClientRect().top : null,
+            };
+            restore.current = saved;
+            setToastTop(saved.top != null && saved.top > window.innerHeight / 2);
+            setLoadingView(true);
+            setZgpTarget(null);
+            setCreatedZgp(created);
+            setReloadToken((token) => token + 1);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
 
 function ScheduleDialog({ dialog, onClose }: { dialog: Exclude<DialogState, null>; onClose: () => void }) {
-  const create = dialog === "zgp-create";
-  const title =
-    dialog === "lk-review" ? "Преглед на LK" :
-    dialog === "zgp-create" ? "Нов отчет ZGP" :
-    "Преглед на отчети ZGP";
+  const title = dialog === "lk-review" ? "Преглед на LK" : "Преглед на отчети ZGP";
   return (
     <div className="modal-backdrop" onClick={onClose}>
       <div
@@ -443,23 +489,8 @@ function ScheduleDialog({ dialog, onClose }: { dialog: Exclude<DialogState, null
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="schedule-dialog-title">{title}</h2>
-        {create ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault();
-              onClose();
-            }}
-          >
-            <p>Параметрите ще бъдат зададени по-късно.</p>
-            <p>Нищо не се записва в базата.</p>
-            <button className="recalc" type="submit">Затвори</button>
-          </form>
-        ) : (
-          <>
-            <p>Данните ще бъдат зададени по-късно.</p>
-            <button className="recalc" type="button" onClick={onClose}>Затвори</button>
-          </>
-        )}
+        <p>Данните ще бъдат зададени по-късно.</p>
+        <button className="recalc" type="button" onClick={onClose}>Затвори</button>
       </div>
     </div>
   );

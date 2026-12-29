@@ -213,6 +213,16 @@ async def api_lk_create(request: Request) -> Response:
     return await _proxy_json(request, "/api/lk")
 
 
+@app.get("/api/zgp/defaults")
+async def api_zgp_defaults(razpadId: str = Query("")) -> Response:
+    return await _proxy_schedule("/api/zgp/defaults", params={"razpadId": razpadId})
+
+
+@app.post("/api/zgp")
+async def api_zgp_create(request: Request) -> Response:
+    return await _proxy_json(request, "/api/zgp")
+
+
 @app.get("/api/auth/operators")
 async def api_auth_operators() -> Response:
     return await _proxy_schedule("/api/auth/operators")
